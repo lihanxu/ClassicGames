@@ -38,7 +38,9 @@ struct GameDestination: View {
     let id: GameID
 
     var body: some View {
-        if id == .sokoban {
+        if id == .chess {
+            ChessScreen()
+        } else if id == .sokoban {
             SokobanScreen()
         } else if id == .snake {
             SnakeScreen()
