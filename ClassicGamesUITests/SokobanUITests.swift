@@ -1529,4 +1529,55 @@ final class SokobanUITests: XCTestCase {
         XCTAssertLessThanOrEqual(drawn[0]+drawn[2],available[0]+available[2]+0.1,file:file,line:line)
         XCTAssertLessThanOrEqual(drawn[1]+drawn[3],available[1]+available[3]+0.1,file:file,line:line)
     }
+
+    func testFullButtonHitAreaEdgeTaps() {
+        launchVisual(ax5: false, freshNamespace: true)
+        let homeLevels = app.buttons["home.sokoban.levels"]
+        if homeLevels.waitForExistence(timeout: 3) {
+            // Also verify Home screen "选择关卡" button edge tap!
+            XCTAssertGreaterThan(homeLevels.frame.width, 120)
+            homeLevels.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
+            let pick1 = app.buttons["sokoban.pick.1"]
+            XCTAssertTrue(pick1.waitForExistence(timeout: 4), "Tapping edge of Home Select Level button must open level picker")
+            pick1.tap()
+        }
+        // Make one move so tapping restart opens the reset confirmation card.
+        let right = app.buttons["sokoban.dpad.right"]
+        XCTAssertTrue(right.waitForExistence(timeout: 5))
+        right.tap()
+
+        // 1. Reset card: tap far-left edge of "取消" (away from centered text).
+        let restart = app.buttons["chrome.restart"]
+        XCTAssertTrue(restart.waitForExistence(timeout: 3))
+        restart.tap()
+        let cancelBtn = app.buttons["sokoban.reset.cancel"]
+        let confirmBtn = app.buttons["sokoban.reset.confirm"]
+        XCTAssertTrue(cancelBtn.waitForExistence(timeout: 3))
+        XCTAssertTrue(confirmBtn.exists)
+        XCTAssertGreaterThan(cancelBtn.frame.width, 150, "Cancel button should span full card width")
+        cancelBtn.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
+        XCTAssertFalse(cancelBtn.waitForExistence(timeout: 1.5), "Tapping left edge of Cancel must dismiss reset card")
+
+        // 2. Reset card: tap far-right edge of "确认重置" (away from centered text).
+        restart.tap()
+        XCTAssertTrue(confirmBtn.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(confirmBtn.frame.width, 150, "Confirm button should span full card width")
+        confirmBtn.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertFalse(confirmBtn.waitForExistence(timeout: 1.5), "Tapping right edge of Confirm Reset must trigger reset")
+
+        // 3. Pause card: tap far-left edge of "继续游戏".
+        app.buttons["sokoban.pause"].tap()
+        let resumeBtn = app.buttons["sokoban.pause.resume"]
+        XCTAssertTrue(resumeBtn.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(resumeBtn.frame.width, 150)
+        resumeBtn.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
+        XCTAssertFalse(resumeBtn.waitForExistence(timeout: 1.5), "Tapping left edge of Resume must dismiss pause card")
+
+        // 4. Shop sheet: tap far-left edge of "完成".
+        app.buttons["sokoban.coins"].tap()
+        let shopClose = app.buttons["sokoban.shop.close"]
+        XCTAssertTrue(shopClose.waitForExistence(timeout: 3))
+        shopClose.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
+        XCTAssertFalse(shopClose.waitForExistence(timeout: 1.5), "Tapping edge of Shop Close must dismiss shop sheet")
+    }
 }

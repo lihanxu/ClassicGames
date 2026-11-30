@@ -211,7 +211,9 @@ struct SokobanScreen: View {
                         Circle().fill(Color(red: 1, green: 253/255, blue: 242/255).opacity(0.94))
                     )
                     .overlay(Circle().strokeBorder(Color(red: 176/255, green: 122/255, blue: 74/255), lineWidth: 1.4))
+                    .contentShape(Circle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("返回").accessibilityIdentifier("chrome.back").sokobanMeasure("back")
             if !compact {
                 ZStack {
@@ -240,6 +242,7 @@ struct SokobanScreen: View {
                     .padding(.vertical, compact ? 5 : 0)
                     .frame(minWidth: 44, minHeight: 44)
                     .background { pillBackground() }
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("sokoban.levels")
@@ -254,6 +257,7 @@ struct SokobanScreen: View {
                     .padding(.vertical, compact ? 5 : 0)
                     .frame(minWidth: 44, minHeight: 44)
                     .background { pillBackground() }
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("sokoban.records.open").sokobanMeasure("records")
@@ -537,23 +541,30 @@ struct SokobanScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     private var failedSaveBanner: some View {
+        let compact = typeSize.isAccessibilitySize
         let message = Text("本步尚未保存")
-            .font(.subheadline)
+            .font(compact ? .system(size: 17, weight: .medium) : .subheadline)
             .foregroundStyle(Color(red: 140/255, green: 64/255, blue: 36/255))
+            .lineLimit(compact ? 2 : nil)
+            .minimumScaleFactor(compact ? 0.8 : 1)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("sokoban.save.failed")
-        let retry = Button("重试") { _ = model.retrySave() }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Color.white)
-            .padding(.horizontal, 16)
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
-            .frame(minWidth: 44, minHeight: 44)
-            .background(Color(red: 47/255, green: 107/255, blue: 79/255), in: Capsule())
-            .accessibilityIdentifier("sokoban.save.retry")
+        let retry = Button { _ = model.retrySave() } label: {
+            Text("重试")
+                .font(compact ? .system(size: 17, weight: .semibold) : .subheadline.weight(.semibold))
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, compact ? 14 : 16)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: true)
+                .frame(minWidth: 44, minHeight: compact ? 46 : 44)
+                .background(Color(red: 47/255, green: 107/255, blue: 79/255), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("sokoban.save.retry")
         return Group {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 8) {
+            if compact {
+                VStack(alignment: .leading, spacing: 6) {
                     message
                     HStack {
                         Spacer(minLength: 0)
@@ -569,7 +580,7 @@ struct SokobanScreen: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, compact ? 6 : 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(red: 1, green: 236/255, blue: 227/255), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
@@ -578,14 +589,18 @@ struct SokobanScreen: View {
             HStack {
                 Text("纪录").font(.title3.bold())
                 Spacer()
-                Button("完成") { showRecords = false }
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(SokobanPalette.ink)
-                    .padding(.horizontal, 14)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .background(Color(red: 1, green: 249/255, blue: 237/255), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1.5))
-                    .accessibilityIdentifier("sokoban.records.close")
+                Button { showRecords = false } label: {
+                    Text("完成")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(SokobanPalette.ink)
+                        .padding(.horizontal, 14)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(Color(red: 1, green: 249/255, blue: 237/255), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1.5))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("sokoban.records.close")
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
@@ -647,30 +662,49 @@ struct SokobanScreen: View {
             Text("已暂停")
                 .font(.title3.bold())
                 .frame(maxWidth: .infinity)
-            Button("继续游戏") { showPause = false; showPauseHelp = false }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Color(red: 47/255, green: 107/255, blue: 79/255), in: Capsule())
-                .accessibilityIdentifier("sokoban.pause.resume")
-            Button("选择关卡") { showPause = false; requestDestination("levels") }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(SokobanPalette.ink)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
-                .accessibilityIdentifier("sokoban.pause.levels")
-            Button("返回首页") { showPause = false; requestDestination("home") }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(SokobanPalette.ink)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
-                .accessibilityIdentifier("sokoban.pause.home")
-            Button("玩法说明") { showPauseHelp.toggle() }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(SokobanPalette.ink)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
-                .accessibilityIdentifier("sokoban.pause.help")
+            Button { showPause = false; showPauseHelp = false } label: {
+                Text("继续游戏")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color(red: 47/255, green: 107/255, blue: 79/255), in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("sokoban.pause.resume")
+            Button { showPause = false; requestDestination("levels") } label: {
+                Text("选择关卡")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(SokobanPalette.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.white.opacity(0.001), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("sokoban.pause.levels")
+            Button { showPause = false; requestDestination("home") } label: {
+                Text("返回首页")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(SokobanPalette.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.white.opacity(0.001), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("sokoban.pause.home")
+            Button { showPauseHelp.toggle() } label: {
+                Text("玩法说明")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(SokobanPalette.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.white.opacity(0.001), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("sokoban.pause.help")
             if showPauseHelp {
                 Text("滑动一次，移动一格。目标：把所有箱子推到目标点。")
                     .font(.body)
@@ -697,18 +731,27 @@ struct SokobanScreen: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("取消") { confirmRestart = false }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(SokobanPalette.ink)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
-                .accessibilityIdentifier("sokoban.reset.cancel")
-            Button("确认重置") { confirmRestart = false; restart() }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Color(red: 165/255, green: 62/255, blue: 45/255), in: Capsule())
-                .accessibilityIdentifier("sokoban.reset.confirm")
+            Button { confirmRestart = false } label: {
+                Text("取消")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(SokobanPalette.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.white.opacity(0.001), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("sokoban.reset.cancel")
+            Button { confirmRestart = false; restart() } label: {
+                Text("确认重置")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color(red: 165/255, green: 62/255, blue: 45/255), in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("sokoban.reset.confirm")
         }
         .padding(24)
         .frame(maxWidth: 420)
@@ -728,29 +771,42 @@ struct SokobanScreen: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("重试并离开") {
+            Button {
                 if model.retrySave() {
                     confirmLeave = false
                     performDestination()
                 }
+            } label: {
+                Text("重试并离开")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color(red: 47/255, green: 107/255, blue: 79/255), in: Capsule())
+                    .contentShape(Capsule())
             }
-            .font(.body.weight(.semibold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Color(red: 47/255, green: 107/255, blue: 79/255), in: Capsule())
+            .buttonStyle(.plain)
             .accessibilityIdentifier("sokoban.leave.retry")
-            Button("留在本局") { confirmLeave = false }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(SokobanPalette.ink)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
-                .accessibilityIdentifier("sokoban.leave.stay")
-            Button("仍然离开") { confirmLeave = false; performDestination() }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Color(red: 165/255, green: 62/255, blue: 45/255), in: Capsule())
-                .accessibilityIdentifier("sokoban.leave.leave")
+            Button { confirmLeave = false } label: {
+                Text("留在本局")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(SokobanPalette.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.white.opacity(0.001), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("sokoban.leave.stay")
+            Button { confirmLeave = false; performDestination() } label: {
+                Text("仍然离开")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color(red: 165/255, green: 62/255, blue: 45/255), in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("sokoban.leave.leave")
         }
         .padding(24)
         .frame(maxWidth: 420)
@@ -807,7 +863,11 @@ struct SokobanScreen: View {
     }
     private var stepsParCapsule: some View {
         let steps = motion.shownSteps ?? model.steps
-        let visible = model.visitKind == .scoreOnly ? "已通关" : "步数 \(steps) · 最少 \(max(model.parSteps, 1))"
+        let visible: String = {
+            if model.visitKind == .scoreOnly { return "已通关" }
+            if typeSize.isAccessibilitySize { return "步数 \(steps)" }
+            return "步数 \(steps) · 最少 \(max(model.parSteps, 1))"
+        }()
         return ZStack {
             infoPill(visible, id: "sokoban.steps.par")
             VStack(spacing: 0) {
@@ -896,16 +956,32 @@ struct SokobanScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("sokoban.hint.fail")
             HStack(spacing: 10) {
-                Button("好的") { hintFail = nil }
-                    .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityIdentifier("sokoban.hint.fail.ok")
+                Button { hintFail = nil } label: {
+                    Text("好的")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(ink)
+                        .padding(.horizontal, 16)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(Color.white.opacity(0.001), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("sokoban.hint.fail.ok")
                 Spacer()
-                Button("重置本关") {
+                Button {
                     hintFail = nil
                     restart()
+                } label: {
+                    Text("重置本关")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(Color(red: 47/255, green: 107/255, blue: 79/255), in: Capsule())
+                        .contentShape(Capsule())
                 }
-                .font(.body.weight(.semibold))
-                .frame(minWidth: 44, minHeight: 44)
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("sokoban.hint.reset")
             }
         }
@@ -1417,45 +1493,35 @@ struct SokobanLevelPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Button(action: onClose) {
-                    if typeSize.isAccessibilitySize {
-                        Text("返回")
-                            .font(.body.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .background(Color.white.opacity(0.92), in: Capsule())
-                            .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
-                    } else {
-                        Image(systemName: "chevron.left")
-                            .font(.body.weight(.semibold))
-                            .frame(minWidth: 44, minHeight: 44)
-                            .background(Color.white.opacity(0.92), in: Circle())
-                            .overlay(Circle().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        pickerBackButton
+                        Text("选择关卡")
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(SokobanPalette.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    HStack(spacing: 8) {
+                        pickerStarsCapsule
+                            .frame(maxWidth: .infinity)
+                        SokobanCoinCapsule(coins: coins, compact: true, action: onOpenShop)
                     }
                 }
-                .foregroundStyle(SokobanPalette.ink)
-                .accessibilityLabel("返回")
-                .accessibilityIdentifier("sokoban.levels.close")
-                Text("选择关卡")
-                    .font(.title3.bold())
-                    .foregroundStyle(SokobanPalette.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                HStack(spacing: 6) {
-                    Image("icon_star_filled").resizable().scaledToFit().frame(width: 16, height: 16)
-                    Text("\(totalStars)/300")
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+            } else {
+                HStack(spacing: 10) {
+                    pickerBackButton
+                    Text("选择关卡")
+                        .font(.title3.bold())
+                        .foregroundStyle(SokobanPalette.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    pickerStarsCapsule
+                    SokobanCoinCapsule(coins: coins, compact: false, action: onOpenShop)
                 }
-                .foregroundStyle(SokobanPalette.ink)
-                .padding(.horizontal, 10)
-                .frame(minHeight: 44)
-                .background(Color.white.opacity(0.92), in: Capsule())
-                .accessibilityIdentifier("sokoban.stars.total")
-                .accessibilityLabel("已获 \(totalStars) 星，共 300 星")
-                SokobanCoinCapsule(coins: coins, compact: typeSize.isAccessibilitySize, action: onOpenShop)
             }
             Text("共 \(SokobanLevels.count) 关 · 点选关卡开始或继续")
                 .font(.subheadline)
@@ -1486,6 +1552,40 @@ struct SokobanLevelPicker: View {
                 .accessibilityHidden(true)
         }
         .background(Color(red: 1, green: 249/255, blue: 237/255).ignoresSafeArea())
+    }
+
+
+    private var pickerBackButton: some View {
+        Button(action: onClose) {
+            Image(systemName: "chevron.left")
+                .font(.body.weight(.semibold))
+                .frame(minWidth: 44, minHeight: 44)
+                .background(Color.white.opacity(0.92), in: Circle())
+                .overlay(Circle().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(SokobanPalette.ink)
+        .accessibilityLabel("返回")
+        .accessibilityIdentifier("sokoban.levels.close")
+    }
+
+    private var pickerStarsCapsule: some View {
+        let compact = typeSize.isAccessibilitySize
+        return HStack(spacing: 6) {
+            Image("icon_star_filled").resizable().scaledToFit().frame(width: compact ? 16 : 16, height: 16)
+            Text("\(totalStars)/300")
+                .font(compact ? .system(size: 16, weight: .semibold) : .subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .monospacedDigit()
+        }
+        .foregroundStyle(SokobanPalette.ink)
+        .padding(.horizontal, compact ? 12 : 10)
+        .frame(minHeight: 44)
+        .background(Color.white.opacity(0.92), in: Capsule())
+        .accessibilityIdentifier("sokoban.stars.total")
+        .accessibilityLabel("已获 \(totalStars) 星，共 300 星")
     }
 
     private func levelCard(_ number: Int) -> some View {
@@ -1543,6 +1643,7 @@ struct SokobanLevelPicker: View {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .strokeBorder(selected ? SokobanPalette.ink.opacity(0.55) : Color.white.opacity(0.6), lineWidth: selected ? 2 : 1)
             }
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("sokoban.pick.\(number)")

@@ -34,13 +34,13 @@ struct SokobanCoinCapsule: View {
                     .scaledToFit()
                     .frame(width: compact ? 18 : 16, height: compact ? 18 : 16)
                 Text("\(coins)")
-                    .font(.custom(SokobanChromeFont.name, size: compact ? 20 : 16))
+                    .font(compact ? .system(size: 16, weight: .semibold) : .custom(SokobanChromeFont.name, size: 16))
                     .foregroundStyle(inkBrown)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.8)
                     .monospacedDigit()
                 Text("+")
-                    .font(.custom(SokobanChromeFont.name, size: compact ? 18 : 14).weight(.bold))
+                    .font(compact ? .system(size: 16, weight: .bold) : .custom(SokobanChromeFont.name, size: 14).weight(.bold))
                     .foregroundStyle(Color(red: 196/255, green: 112/255, blue: 36/255))
             }
             .padding(.horizontal, 10)
@@ -50,6 +50,7 @@ struct SokobanCoinCapsule: View {
                 Image("hud_coin_capsule")
                     .resizable(capInsets: EdgeInsets(top: 12, leading: 18, bottom: 14, trailing: 18), resizingMode: .stretch)
             }
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("金币 \(coins)")
@@ -83,17 +84,18 @@ struct SokobanFuncCard: View {
             : Color(red: 78/255, green: 48/255, blue: 24/255)
         Button(action: action) {
             ZStack(alignment: .topTrailing) {
-                VStack(spacing: compact ? 2 : 3) {
+                VStack(spacing: compact ? 1 : 3) {
                     Image(icon)
                         .resizable()
                         .scaledToFit()
                         .frame(width: compact ? 20 : 22, height: compact ? 20 : 22)
                     Text(status ?? title)
-                        .font(.custom(SokobanChromeFont.name, size: compact ? 13 : 12))
+                        .font(.custom(SokobanChromeFont.name, size: compact ? 11 : 12))
                         .foregroundStyle(ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .multilineTextAlignment(.center)
+                        .padding(.bottom, compact ? 4 : 0)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background {
@@ -107,6 +109,7 @@ struct SokobanFuncCard: View {
             }
             .frame(minWidth: 44, minHeight: 44)
             .frame(width: compact ? 72 : 76, height: compact ? 56 : 58)
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(SokobanOpaqueButtonStyle())
         .disabled(disabled)
@@ -120,25 +123,33 @@ struct SokobanFuncCard: View {
         case .none:
             EmptyView()
         case .count(let value):
-            ZStack {
-                Image("badge_count_bg").resizable().scaledToFit()
-                Text("\(value)")
-                    .font(.custom(SokobanChromeFont.name, size: 10))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-            }
-            .frame(width: 18, height: 18)
-            .accessibilityHidden(true)
+            badgeBubble(text: "\(value)", background: "badge_count_bg")
         case .plus:
-            ZStack {
-                Image("badge_plus_bg").resizable().scaledToFit()
-                Text("+")
-                    .font(.custom(SokobanChromeFont.name, size: 11).weight(.bold))
-                    .foregroundStyle(.white)
+            badgeBubble(text: "+", background: "badge_plus_bg")
+        }
+    }
+
+    private func badgeBubble(text: String, background: String) -> some View {
+        let size: CGFloat = compact ? 20 : 18
+        let label = Text(text)
+            .font(compact ? .system(size: 12, weight: .bold) : .custom(SokobanChromeFont.name, size: text == "+" ? 11 : 10).weight(text == "+" ? .bold : .regular))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .multilineTextAlignment(.center)
+            .frame(width: size, height: size)
+        let bubble = ZStack {
+            Image(background).resizable().scaledToFit()
+            label
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+        return Group {
+            if compact {
+                bubble.dynamicTypeSize(.medium)
+            } else {
+                bubble
             }
-            .frame(width: 18, height: 18)
-            .accessibilityHidden(true)
         }
     }
 
@@ -288,13 +299,18 @@ struct SokobanShopSheet: View {
                     .foregroundStyle(ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("完成", action: onClose)
-                    .font(.custom(SokobanChromeFont.name, size: 16))
-                    .foregroundStyle(ink)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(red: 196/255, green: 140/255, blue: 74/255), lineWidth: 1.4))
-                    .accessibilityIdentifier("sokoban.shop.close")
+                Button(action: onClose) {
+                    Text("完成")
+                        .font(.custom(SokobanChromeFont.name, size: 16))
+                        .foregroundStyle(ink)
+                        .padding(.horizontal, 14)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(Color.white.opacity(0.001), in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(red: 196/255, green: 140/255, blue: 74/255), lineWidth: 1.4))
+                        .contentShape(RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("sokoban.shop.close")
             }
             HStack(spacing: 10) {
                 label("金币 \(wallet.coins)")
@@ -302,14 +318,13 @@ struct SokobanShopSheet: View {
                 label("提示 \(wallet.hintItemCount)")
             }
             .accessibilityIdentifier("sokoban.shop.balance")
-            ForEach(SokobanShopItem.allCases, id: \.self) { item in
-                shopRow(item, ink: ink)
-            }
-            if wallet.coins < SokobanShopItem.allCases.map(\.coinCost).min() ?? 15 {
-                Text("通关或冲刺更高星级即可获得更多金币")
-                    .font(.footnote)
-                    .foregroundStyle(ink.opacity(0.75))
-                    .accessibilityIdentifier("sokoban.shop.hint")
+            if compact {
+                ScrollView {
+                    shopCatalog(ink: ink)
+                }
+                .frame(maxHeight: 560)
+            } else {
+                shopCatalog(ink: ink)
             }
         }
         .padding(18)
@@ -329,38 +344,89 @@ struct SokobanShopSheet: View {
             .background(Color(red: 1, green: 244/255, blue: 224/255), in: Capsule())
     }
 
+    @ViewBuilder
+    private func shopCatalog(ink: Color) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(SokobanShopItem.allCases, id: \.self) { item in
+                shopRow(item, ink: ink)
+            }
+            if wallet.coins < SokobanShopItem.allCases.map(\.coinCost).min() ?? 15 {
+                Text("通关或冲刺更高星级即可获得更多金币")
+                    .font(.footnote)
+                    .foregroundStyle(ink.opacity(0.75))
+                    .accessibilityIdentifier("sokoban.shop.hint")
+            }
+        }
+    }
+
     private func shopRow(_ item: SokobanShopItem, ink: Color) -> some View {
         let affordable = wallet.coins >= item.coinCost
         let highlighted = (highlight == .undo && (item == .undo1 || item == .undo5))
             || (highlight == .hint && (item == .hint1 || item == .hint3))
-        return HStack(spacing: 10) {
-            Image(item.undoDelta > 0 ? "icon_item_undo" : "icon_item_hint")
-                .resizable().scaledToFit().frame(width: 28, height: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title + (item.isBundle ? "（超值包）" : ""))
-                    .font(.custom(SokobanChromeFont.name, size: 16))
-                    .foregroundStyle(ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text("\(item.coinCost) 金币")
-                    .font(.footnote)
-                    .foregroundStyle(ink.opacity(0.7))
-            }
-            Spacer()
-            Button(affordable ? "兑换" : "金币不足") {
-                _ = onBuy(item)
-            }
-            .font(.custom(SokobanChromeFont.name, size: 14))
-            .foregroundStyle(affordable ? Color.white : ink.opacity(0.45))
-            .padding(.horizontal, 12)
-            .frame(minWidth: 44, minHeight: 44)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(affordable ? Color(red: 47/255, green: 107/255, blue: 79/255) : Color(red: 220/255, green: 210/255, blue: 196/255))
-            )
-            .disabled(!affordable)
-            .accessibilityIdentifier("sokoban.shop.\(item.rawValue)")
+        let name = item.title + (item.isBundle ? "（超值包）" : "")
+        let buy = Button {
+            _ = onBuy(item)
+        } label: {
+            Text(affordable ? "兑换" : "金币不足")
+                .font(compact ? .system(size: 17, weight: .semibold) : .custom(SokobanChromeFont.name, size: 14))
+                .foregroundStyle(affordable ? Color.white : ink.opacity(0.45))
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: compact ? .infinity : nil)
+                .frame(minWidth: 44, minHeight: 44)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(affordable ? Color(red: 47/255, green: 107/255, blue: 79/255) : Color(red: 220/255, green: 210/255, blue: 196/255))
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
+        .buttonStyle(.plain)
+        .disabled(!affordable)
+        .accessibilityIdentifier("sokoban.shop.\(item.rawValue)")
+        let row: AnyView = {
+            if compact {
+                return AnyView(
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(item.undoDelta > 0 ? "icon_item_undo" : "icon_item_hint")
+                                .resizable().scaledToFit().frame(width: 28, height: 28)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(name)
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(ink)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text("\(item.coinCost) 金币")
+                                    .font(.system(size: 15))
+                                    .foregroundStyle(ink.opacity(0.7))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        buy
+                    }
+                )
+            } else {
+                return AnyView(
+                    HStack(spacing: 10) {
+                        Image(item.undoDelta > 0 ? "icon_item_undo" : "icon_item_hint")
+                            .resizable().scaledToFit().frame(width: 28, height: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(name)
+                                .font(.custom(SokobanChromeFont.name, size: 16))
+                                .foregroundStyle(ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            Text("\(item.coinCost) 金币")
+                                .font(.footnote)
+                                .foregroundStyle(ink.opacity(0.7))
+                        }
+                        Spacer()
+                        buy
+                    }
+                )
+            }
+        }()
+        return row
         .padding(10)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)

@@ -76,18 +76,23 @@ struct HomeView: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(Color.white)
                         .background(Color(red: 47/255, green: 107/255, blue: 79/255), in: Capsule())
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("home.row.sokoban")
-                Button("选择关卡") {
+                Button {
                     SokobanLaunchIntent.openPickerOnAppear = true
                     router.path.append(.sokoban)
+                } label: {
+                    Text("选择关卡")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(ShellPalette.ink)
+                        .background(Color.white, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
+                        .contentShape(Capsule())
                 }
-                .font(.body.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .foregroundStyle(ShellPalette.ink)
-                .background(Color.white, in: Capsule())
-                .overlay(Capsule().strokeBorder(Color(red: 201/255, green: 184/255, blue: 150/255), lineWidth: 1))
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("home.sokoban.levels")
             }
         }
