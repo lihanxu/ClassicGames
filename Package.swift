@@ -7,7 +7,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .target(name: "SokobanLogic", path: "ClassicGames", exclude: [
-            "App", "Breakout", "Game2048", "Gomoku", "Memory", "Minesweeper",
+            "App", "Breakout", "Chess", "Game2048", "Gomoku", "Memory", "Minesweeper",
             "Platformer", "Resources", "Snake", "Shell/AppRouter.swift", "Shell/GameCatalog.swift",
             "Shell/GameFrame.swift", "Shell/HomeView.swift", "Shell/ScoreStore.swift",
             "Sokoban/SokobanAudio.swift", "Sokoban/SokobanScreen.swift", "Sokoban/SokobanV4Chrome.swift"
@@ -17,6 +17,11 @@ let package = Package(
             "Sokoban/SokobanReferenceSolutions.swift", "Sokoban/SokobanScoring.swift",
             "Sokoban/SokobanReplay.swift", "Sokoban/SokobanHintSearch.swift", "Sokoban/SokobanDPadRepeat.swift"
         ]),
-        .testTarget(name: "SokobanLogicTests", dependencies: ["SokobanLogic"], path: "Tests/SokobanLogicTests")
+        .testTarget(name: "SokobanLogicTests", dependencies: ["SokobanLogic"], path: "Tests/SokobanLogicTests"),
+        .target(name: "ChessLogic", path: "ClassicGames/Chess", sources: [
+            "ChessTypes.swift", "ChessBoard.swift", "ChessAI.swift",
+            "ChessPersistence.swift", "ChessModel.swift"
+        ]),
+        .testTarget(name: "ChessLogicTests", dependencies: ["ChessLogic"], path: "Tests/ChessLogicTests")
     ]
 )
