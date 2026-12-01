@@ -5,7 +5,9 @@ struct HomeView: View {
     @Environment(ScoreStore.self) private var scores
     @Environment(AppRouter.self) private var router
 
-    private let otherGames: [GameEntry] = GameCatalog.entries.filter { $0.id != .sokoban }
+    @State private var confirmBreakoutNewRun = false
+
+    private let otherGames: [GameEntry] = GameCatalog.entries.filter { $0.id != .sokoban && $0.id != .breakout }
 
     var body: some View {
         ScrollView {
@@ -15,6 +17,7 @@ struct HomeView: View {
                         .foregroundStyle(ShellPalette.ink)
                         .accessibilityIdentifier("home.title")
                         .padding(.top, 4)
+                    breakoutCard
                     chessCard
                     sokobanCard
                     if !otherGames.isEmpty {
@@ -42,6 +45,132 @@ struct HomeView: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
+
+
+    private var breakoutCard: some View {
+        let env = ProcessInfo.processInfo.environment
+        let ns = env["CLASSICGAMES_BREAKOUT_NS"] ?? ""
+        let store = ns.isEmpty ? UserDefaultsBreakoutStore() : UserDefaultsBreakoutStore(namespace: ns)
+        let summary = BreakoutPersistence(store: store).homeSummary()
+        let statusText: String = {
+            if summary.inProgress, let level = summary.levelIndex, let score = summary.tripScore {
+                return "进行中 · 第 \(level) 关 / \(score) 分"
+            }
+            if let best = summary.tripBest {
+                return "最高分  \(best)"
+            }
+            return "还没挑战过"
+        }()
+        let inProgress = summary.inProgress
+        let usesGold = !inProgress && summary.tripBest != nil
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 14) {
+                Image("entry_breakout")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 64, height: 64)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("打砖块")
+                        .font(.title2.bold())
+                        .foregroundStyle(ShellPalette.ink)
+                    Text("经典弹球闯关 · 单人离线")
+                        .font(.caption)
+                        .foregroundStyle(ShellPalette.ink.opacity(0.66))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(statusText)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(usesGold ? BreakoutPalette.gold : BreakoutPalette.forest)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(usesGold ? BreakoutPalette.softGold : BreakoutPalette.softGreen, in: Capsule())
+                        .accessibilityIdentifier("home.breakout.status")
+                }
+                Spacer(minLength: 0)
+            }
+
+            VStack(spacing: 8) {
+                if inProgress {
+                    Button {
+                        BreakoutLaunchIntent.route = .play
+                        BreakoutLaunchIntent.startFresh = false
+                        router.path.append(.breakout)
+                    } label: {
+                        Text("继续行程")
+                            .font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .foregroundStyle(Color.white)
+                            .background(BreakoutPalette.forest, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("home.breakout.continue")
+
+                    Button {
+                        confirmBreakoutNewRun = true
+                    } label: {
+                        Text("开启新局")
+                            .font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(ShellPalette.ink)
+                            .background(BreakoutPalette.cardMuted, in: Capsule())
+                            .overlay(Capsule().strokeBorder(BreakoutPalette.border, lineWidth: 1))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("home.breakout.new")
+                } else {
+                    Button {
+                        BreakoutLaunchIntent.route = .play
+                        BreakoutLaunchIntent.startFresh = true
+                        router.path.append(.breakout)
+                    } label: {
+                        Text("开始游戏")
+                            .font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .foregroundStyle(Color.white)
+                            .background(BreakoutPalette.forest, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("home.breakout.start")
+                }
+
+                Button {
+                    BreakoutLaunchIntent.route = .levelSelect
+                    BreakoutLaunchIntent.startFresh = false
+                    router.path.append(.breakout)
+                } label: {
+                    Text("选择关卡")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(ShellPalette.ink)
+                        .background(BreakoutPalette.cardMuted, in: Capsule())
+                        .overlay(Capsule().strokeBorder(BreakoutPalette.border, lineWidth: 1))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.breakout.levels")
+            }
+        }
+        .padding(18)
+        .background(BreakoutPalette.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(BreakoutPalette.walnut.opacity(0.45), lineWidth: 1.2))
+        .shadow(color: Color.black.opacity(0.06), radius: 12, y: 4)
+        .accessibilityIdentifier("home.row.breakout")
+        .accessibilityElement(children: .contain)
+        .alert("开启新局", isPresented: $confirmBreakoutNewRun) {
+            Button("取消", role: .cancel) {}
+            Button("确认开启", role: .destructive) {
+                BreakoutLaunchIntent.route = .levelSelect
+                BreakoutLaunchIntent.startFresh = true
+                router.path.append(.breakout)
+            }
+        } message: {
+            Text("当前还有未完成的行程，开始新局会替换这份进度。")
+        }
+    }
 
     private var chessCard: some View {
         let env = ProcessInfo.processInfo.environment

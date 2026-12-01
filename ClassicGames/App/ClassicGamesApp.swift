@@ -13,6 +13,8 @@ struct ClassicGamesApp: App {
         if ProcessInfo.processInfo.arguments.contains("-ui-testing") {
             UIView.setAnimationsEnabled(false)
         }
+        // 仅隔离命名空间下种验收档，避免碰到真实用户存档。
+        BreakoutAcceptanceSeed.applyIfNeeded()
     }
 
     var body: some Scene {
