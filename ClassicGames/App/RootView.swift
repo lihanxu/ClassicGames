@@ -30,6 +30,21 @@ struct RootView: View {
                 audio.leave()
             }
         }
+        .onAppear {
+            let env = ProcessInfo.processInfo.environment
+            guard let ns = env["CLASSICGAMES_BREAKOUT_NS"], !ns.isEmpty else { return }
+            guard let open = env["CLASSICGAMES_BREAKOUT_OPEN"] else { return }
+            if open == "levels" {
+                BreakoutLaunchIntent.route = .levelSelect
+            } else if open == "play" {
+                BreakoutLaunchIntent.route = .play
+            } else {
+                return
+            }
+            if router.path.last != .breakout {
+                router.path.append(.breakout)
+            }
+        }
     }
 }
 
