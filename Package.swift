@@ -22,6 +22,13 @@ let package = Package(
             "ChessTypes.swift", "ChessBoard.swift", "ChessAI.swift",
             "ChessPersistence.swift", "ChessModel.swift"
         ]),
-        .testTarget(name: "ChessLogicTests", dependencies: ["ChessLogic"], path: "Tests/ChessLogicTests")
+        .testTarget(name: "ChessLogicTests", dependencies: ["ChessLogic"], path: "Tests/ChessLogicTests"),
+        .target(name: "BreakoutLogic", path: "ClassicGames/Breakout", exclude: [
+            "BreakoutModel.swift", "BreakoutScene.swift", "BreakoutScreen.swift"
+        ], sources: [
+            "BreakoutTypes.swift", "BreakoutLevels.swift", "BreakoutSimulation.swift",
+            "BreakoutPersistence.swift", "BreakoutSession.swift"
+        ]),
+        .testTarget(name: "BreakoutLogicTests", dependencies: ["BreakoutLogic"], path: "Tests/BreakoutLogicTests")
     ]
 )
