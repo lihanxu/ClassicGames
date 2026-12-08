@@ -38,11 +38,18 @@ final class BreakoutLevelTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(neighbors.count, 2)
     }
 
-    func testOnlyTwoLevelsAreDeliveredInThisSlice() {
-        XCTAssertEqual(BreakoutCatalog.deliveredLevelCount, 2)
-        XCTAssertTrue(BreakoutLevels.isLastDeliveredLevel(2))
-        XCTAssertFalse(BreakoutLevels.isLastDeliveredLevel(1))
-        XCTAssertTrue(BreakoutLevels.layout(levelIndex: 3, field: BreakoutField()).isEmpty)
+    func testTwelveLevelsAreDeliveredAndLastIsLevel12() {
+        XCTAssertEqual(BreakoutCatalog.deliveredLevelCount, 12)
+        XCTAssertEqual(BreakoutCatalog.plannedLevelCount, 12)
+        XCTAssertFalse(BreakoutLevels.layout(levelIndex: 3, field: BreakoutField()).isEmpty)
+        XCTAssertTrue(BreakoutLevels.layout(levelIndex: 13, field: BreakoutField()).isEmpty)
+        XCTAssertTrue(BreakoutLevels.isLastDeliveredLevel(12))
+        XCTAssertFalse(BreakoutLevels.isLastDeliveredLevel(2))
+        XCTAssertFalse(BreakoutLevels.isLastDeliveredLevel(11))
+        XCTAssertEqual(BreakoutLevels.tripPerfectScore, 32100)
+        let field = BreakoutField()
+        XCTAssertEqual(field.levelSpeed(levelIndex: 9), field.baseSpeed * 1.48, accuracy: 1e-9)
+        XCTAssertEqual(field.levelSpeed(levelIndex: 12), field.levelSpeed(levelIndex: 9), accuracy: 1e-9)
     }
 }
 
@@ -79,19 +86,20 @@ final class BreakoutScoringTests: XCTestCase {
         XCTAssertEqual(session.clearAction, .nextLevel)
     }
 
-    func testLevel2PerfectClearIs2200AndAllComplete() {
+    func testLevel2PerfectClearIs2200AndUnlocksLevel3() {
         let session = BreakoutSession()
         session.recordsUnlockedForTests(through: 2)
         XCTAssertTrue(session.startRun(from: 2, replacingInProgress: true))
         session.debugClearAllBreakable()
         XCTAssertEqual(session.levelScore, 2200)
         XCTAssertEqual(session.tripScore, 2200)
-        XCTAssertEqual(session.phase, .allComplete)
-        XCTAssertEqual(session.clearAction, .allComplete)
-        // 末关不得再进下一关；同时已解锁第 3 关，便于日后扩包。
-        XCTAssertFalse(session.advanceToNextLevel())
-        XCTAssertTrue(session.records.isUnlocked(3))
-        XCTAssertEqual(session.records.tripBest, 2200)
+        XCTAssertEqual(session.phase, .levelCleared)
+        XCTAssertEqual(session.clearAction, .nextLevel)
+        XCTAssertTrue(session.records.isUnlocked(3), "已通关第 2 关的应直接解锁第 3 关")
+        XCTAssertTrue(session.advanceToNextLevel())
+        XCTAssertEqual(session.world.levelIndex, 3)
+        XCTAssertEqual(session.tripScore, 2200)
+        XCTAssertNil(session.records.tripBest, "行程最高分只在行程结束或通包时入账")
         XCTAssertEqual(session.records.levelBest(2), 2200)
     }
 }
@@ -336,14 +344,22 @@ final class BreakoutPersistenceTests: XCTestCase {
         XCTAssertEqual(session.records.tripBest, nil, "行程最高分只在行程结束或通包时入账")
         session.advanceToNextLevel()
         session.debugClearAllBreakable()
-        XCTAssertEqual(session.records.tripBest, 4200)
+        XCTAssertEqual(session.records.tripBest, nil, "通关第 2 关不再结束行程")
+        for level in 3...12 {
+            XCTAssertTrue(session.advanceToNextLevel())
+            XCTAssertEqual(session.world.levelIndex, level)
+            session.debugClearAllBreakable()
+        }
+        XCTAssertEqual(session.phase, .allComplete)
+        XCTAssertEqual(session.tripScore, 32100)
+        XCTAssertEqual(session.records.tripBest, 32100)
         XCTAssertEqual(session.legacyBest, 9999)
         XCTAssertNotEqual(session.records.tripBest, session.legacyBest)
         // 旧键不得被新版写入或覆盖。
         XCTAssertEqual(store.integerObject(forKey: BreakoutStorageKey.legacyBest), 9999)
         let summary = session.persistence.homeSummary()
         XCTAssertEqual(summary.legacyBest, 9999)
-        XCTAssertEqual(summary.tripBest, 4200)
+        XCTAssertEqual(summary.tripBest, 32100)
     }
 
     func testUnlockChainAndHomeSummary() {
@@ -362,6 +378,11 @@ final class BreakoutPersistenceTests: XCTestCase {
         // 进第 2 关后行程分保留第 1 关的 2000。
         XCTAssertEqual(session.tripScore, 2000)
         XCTAssertEqual(session.world.speed, session.field.levelSpeed(levelIndex: 2), accuracy: 0.0001)
+        session.debugClearAllBreakable()
+        XCTAssertTrue(session.records.isUnlocked(3))
+        XCTAssertEqual(session.phase, .levelCleared)
+        XCTAssertTrue(session.advanceToNextLevel())
+        XCTAssertEqual(session.world.levelIndex, 3)
     }
 }
 
@@ -652,7 +673,10 @@ final class BreakoutPowerTests: XCTestCase {
 
         session.debugMutateWorld { $0.applyCaughtPower(.expand) }
         session.debugClearAllBreakable()
-        XCTAssertEqual(session.phase, .allComplete)
+        XCTAssertEqual(session.phase, .levelCleared)
+        XCTAssertTrue(session.advanceToNextLevel())
+        XCTAssertEqual(session.world.levelIndex, 3)
+        XCTAssertFalse(session.world.isPaddleExpanded, "功能效果不得带入下一关")
     }
 
     func testRunSnapshotRestoresBallsTokenAndEffects() {
@@ -673,5 +697,198 @@ final class BreakoutPowerTests: XCTestCase {
         XCTAssertGreaterThan(restored.world.slowRemaining, 0)
         XCTAssertEqual(restored.world.token?.kind, .sticky)
         XCTAssertEqual(restored.world.token?.y ?? 0, 200, accuracy: 0.0001)
+    }
+}
+
+
+final class BreakoutLevelPackTests: XCTestCase {
+    /// 锁定的 v0.2 网格，供还原后的布局对照。
+    private static let lockedMarks: [Int: [[String]]] = [
+        3: [
+            ["_", "_", "1", "2", "2", "1", "_", "_"],
+            ["1", "1", "2", "2", "1", "1", "1"],
+            ["1", "1", "2", "E", "2", "1", "1", "1"],
+            ["1", "1", "1", "1", "1", "1", "1"],
+            ["1", "1", "1", "1", "S", "1", "1", "1"]
+        ],
+        4: [
+            ["2", "1", "1", "1", "1", "1", "1", "2"],
+            ["1", "1", "1", "_", "1", "1", "1"],
+            ["1", "1", "2", "C", "P", "2", "1", "1"],
+            ["1", "1", "1", "_", "1", "1", "1"],
+            ["2", "1", "1", "1", "W", "1", "1", "2"]
+        ],
+        5: [
+            ["1", "2", "1", "U", "1", "2", "1", "1"],
+            ["2", "1", "1", "1", "1", "2", "1"],
+            ["E", "1", "2", "1", "1", "2", "1", "F"],
+            ["1", "1", "U", "1", "U", "1", "1"],
+            ["1", "2", "1", "S", "1", "2", "1", "1"]
+        ],
+        6: [
+            ["2", "2", "1", "U", "U", "1", "2", "2"],
+            ["1", "2", "_", "_", "_", "2", "1"],
+            ["P", "2", "1", "1", "1", "1", "2", "C"],
+            ["2", "1", "U", "1", "U", "1", "2"],
+            ["1", "1", "2", "S", "2", "1", "1", "F"],
+            ["1", "1", "E", "1", "W", "1", "1"]
+        ],
+        7: [
+            ["2", "U", "2", "1", "1", "2", "U", "2"],
+            ["2", "1", "1", "1", "1", "2", "1"],
+            ["1", "2", "U", "1", "1", "U", "2", "1"],
+            ["E", "1", "2", "2", "1", "C", "1"],
+            ["S", "1", "2", "1", "1", "2", "1", "P"],
+            ["1", "2", "1", "F", "1", "2", "W"]
+        ],
+        8: [
+            ["2", "2", "U", "2", "2", "U", "2", "1"],
+            ["1", "2", "1", "_", "2", "1", "2"],
+            ["U", "1", "2", "1", "1", "2", "1", "U"],
+            ["2", "1", "U", "1", "U", "1", "2"],
+            ["P", "2", "1", "2", "2", "1", "2", "C"],
+            ["S", "1", "1", "E", "1", "1", "F"],
+            ["1", "1", "2", "W", "2", "1", "1", "1"]
+        ],
+        9: [
+            ["2", "2", "2", "U", "U", "2", "2", "2"],
+            ["2", "1", "_", "_", "_", "1", "2"],
+            ["U", "2", "2", "1", "1", "2", "2", "U"],
+            ["1", "2", "U", "1", "U", "2", "1"],
+            ["2", "1", "1", "P", "1", "1", "1", "2"],
+            ["S", "2", "2", "2", "2", "C", "1"],
+            ["E", "1", "1", "W", "1", "1", "1", "F"]
+        ],
+        10: [
+            ["U", "2", "2", "1", "1", "2", "2", "U"],
+            ["2", "U", "2", "1", "2", "U", "2"],
+            ["1", "2", "1", "U", "U", "1", "2", "1"],
+            ["2", "_", "_", "1", "_", "_", "2"],
+            ["2", "1", "2", "P", "2", "1", "2", "C"],
+            ["2", "2", "1", "2", "1", "2", "2"],
+            ["S", "E", "1", "W", "1", "1", "F", "1"]
+        ],
+        11: [
+            ["1", "2", "2", "2", "2", "2", "2", "1"],
+            ["U", "2", "2", "2", "2", "2", "U"],
+            ["1", "U", "_", "_", "_", "_", "U", "1"],
+            ["2", "2", "U", "2", "U", "2", "2"],
+            ["P", "2", "1", "1", "1", "1", "2", "C"],
+            ["2", "2", "2", "2", "2", "2", "2"],
+            ["S", "1", "E", "W", "1", "F", "1", "1"]
+        ],
+        12: [
+            ["2", "2", "U", "2", "2", "U", "2", "2"],
+            ["2", "1", "U", "1", "U", "1", "2"],
+            ["U", "2", "2", "1", "1", "2", "2", "U"],
+            ["_", "_", "1", "1", "1", "_", "_"],
+            ["2", "2", "P", "2", "2", "C", "2", "2"],
+            ["S", "2", "2", "2", "2", "2", "E"],
+            ["2", "1", "W", "1", "1", "F", "1", "2"]
+        ]
+    ]
+
+    func testLevels3to12MatchLockedMarksAndPerfectScores() {
+        let expectedScores: [Int: Int] = [
+            3: 2000, 4: 2100, 5: 2150, 6: 2500, 7: 2750,
+            8: 3200, 9: 3200, 10: 3200, 11: 3400, 12: 3400
+        ]
+        for level in 3...12 {
+            let marks = BreakoutLevels.marks(levelIndex: level)
+            XCTAssertEqual(marks, Self.lockedMarks[level], "第 \(level) 关网格应与 v0.2 锁定稿一致")
+            let bricks = BreakoutLevels.layout(levelIndex: level, field: BreakoutField())
+            let counts = BreakoutLevels.inspect(bricks)
+            let computed = counts.oneHit * BreakoutCatalog.oneHitScore
+                + counts.power * BreakoutCatalog.oneHitScore
+                + counts.twoHit * BreakoutCatalog.twoHitTotalScore
+            XCTAssertEqual(computed, expectedScores[level])
+            XCTAssertEqual(BreakoutLevels.perfectScore(levelIndex: level), expectedScores[level])
+            let powers = Set(bricks.compactMap(\.power))
+            XCTAssertEqual(powers.count, bricks.filter { $0.kind == .power }.count, "每关功能砖各至多一块")
+            XCTAssertTrue(powers.isSubset(of: Set(BreakoutPowerKind.allCases)))
+        }
+        XCTAssertEqual((1...12).reduce(0) { $0 + BreakoutLevels.perfectScore(levelIndex: $1) }, 32100)
+    }
+
+    func testEachDeliveredLevelIsSolvableAndScoresPerfect() {
+        for level in 1...12 {
+            let session = BreakoutSession()
+            session.recordsUnlockedForTests(through: level)
+            XCTAssertTrue(session.startRun(from: level, replacingInProgress: true))
+            session.debugClearAllBreakable()
+            XCTAssertEqual(session.levelScore, BreakoutLevels.perfectScore(levelIndex: level), "第 \(level) 关可解且满分")
+            XCTAssertFalse(session.world.bricks.contains { $0.kind.isBreakable && !$0.isDestroyed })
+            if level == 12 {
+                XCTAssertEqual(session.phase, .allComplete)
+                XCTAssertEqual(session.clearAction, .allComplete)
+                XCTAssertFalse(session.advanceToNextLevel())
+            } else {
+                XCTAssertEqual(session.phase, .levelCleared)
+                XCTAssertEqual(session.clearAction, .nextLevel)
+            }
+        }
+    }
+
+    func testPerfectTripFromLevel1EndsOnlyAtLevel12() {
+        let session = BreakoutSession()
+        XCTAssertTrue(session.startRun(from: 1, replacingInProgress: true))
+        var expectedTrip = 0
+        for level in 1...12 {
+            if level > 1 {
+                XCTAssertTrue(session.advanceToNextLevel())
+                XCTAssertEqual(session.world.levelIndex, level)
+            }
+            session.debugClearAllBreakable()
+            expectedTrip += BreakoutLevels.perfectScore(levelIndex: level)
+            XCTAssertEqual(session.levelScore, BreakoutLevels.perfectScore(levelIndex: level))
+            XCTAssertEqual(session.tripScore, expectedTrip)
+            if level < 12 {
+                XCTAssertEqual(session.phase, .levelCleared)
+                XCTAssertNil(session.records.tripBest)
+            }
+        }
+        XCTAssertEqual(session.phase, .allComplete)
+        XCTAssertEqual(session.tripScore, 32100)
+        XCTAssertEqual(session.records.tripBest, 32100)
+        XCTAssertTrue(session.records.isUnlocked(12))
+        XCTAssertFalse(session.records.isUnlocked(13))
+    }
+
+    func testClearedLevel2RecordsUnlockLevel3OnLoad() {
+        let store = MemoryBreakoutStore()
+        let stale = BreakoutRecords(levelBests: [2: 2200], tripBest: 2200, unlockedThrough: 2)
+        store.setData(try! JSONEncoder().encode(stale), forKey: BreakoutStorageKey.records)
+        let session = BreakoutSession(store: store)
+        XCTAssertEqual(session.records.unlockedThrough, 3)
+        XCTAssertTrue(session.records.isUnlocked(3))
+        XCTAssertTrue(session.startRun(from: 3, replacingInProgress: true))
+        XCTAssertEqual(session.world.levelIndex, 3)
+    }
+
+    func testClearingOnlyLevel1DoesNotUnlockLevel3() {
+        let session = BreakoutSession()
+        XCTAssertTrue(session.startRun(from: 1, replacingInProgress: true))
+        session.debugClearAllBreakable()
+        XCTAssertTrue(session.records.isUnlocked(2))
+        XCTAssertFalse(session.records.isUnlocked(3))
+        XCTAssertFalse(session.startRun(from: 3, replacingInProgress: true))
+    }
+
+    func testStartingANewRunDoesNotRelockLaterLevels() {
+        let session = BreakoutSession()
+        XCTAssertTrue(session.startRun(from: 1, replacingInProgress: true))
+        session.debugClearAllBreakable()
+        XCTAssertTrue(session.advanceToNextLevel())
+        session.debugClearAllBreakable()
+        XCTAssertTrue(session.records.isUnlocked(3))
+        XCTAssertEqual(session.records.levelBest(1), 2000)
+        XCTAssertEqual(session.records.levelBest(2), 2200)
+
+        XCTAssertTrue(session.startRun(from: 1, replacingInProgress: true))
+        XCTAssertEqual(session.world.levelIndex, 1)
+        XCTAssertTrue(session.records.isUnlocked(2), "另开一局不得把已解锁关重新锁上")
+        XCTAssertTrue(session.records.isUnlocked(3), "另开一局不得把已解锁关重新锁上")
+        XCTAssertEqual(session.records.levelBest(1), 2000)
+        XCTAssertEqual(session.records.levelBest(2), 2200)
     }
 }
