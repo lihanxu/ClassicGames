@@ -17,9 +17,11 @@
 		239144767AA5755EEA7C8668 /* Screenshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60E0EB800242FFF0F0345F /* Screenshot.swift */; };
 		259E155AD62960A99A870D1A /* ChessPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B49DD53ACDCA8B7D1958306 /* ChessPersistence.swift */; };
 		269ECCE44E4373E8BBF07632 /* SnakeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DF058D75ED41BE75A13D38B /* SnakeUITests.swift */; };
+		2C116B153169F60F2FB5C97C /* Web in Resources */ = {isa = PBXBuildFile; fileRef = DA25EC49BE1BC013A99DF680 /* Web */; };
 		3A0FE647C770036A24D9CC11 /* ScoreStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D6A4E8A0D353177022610E1 /* ScoreStore.swift */; };
 		3ABE68A90DB957C66DC6A069 /* ClassicGamesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F070BE15FE60146126845FB6 /* ClassicGamesApp.swift */; };
 		3ED60B3D145D324F0A0C4866 /* ChessModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F2A9BAEDE03A6A393AAFD61 /* ChessModel.swift */; };
+		4DD8F0844FA28015FA6A0819 /* KungFuXuezheWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C51BBEC1D154D35EA1BBEC6B /* KungFuXuezheWebView.swift */; };
 		4FC68188A4247302ECC79C59 /* SokobanReferenceSolutions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B17338B94731AA76FC39409 /* SokobanReferenceSolutions.swift */; };
 		54A1D0DF1C248A815AE8A755 /* MinesweeperScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94D1A8201A1AD245B4142E79 /* MinesweeperScreen.swift */; };
 		5707AF12233917FCF6A2AEC2 /* ChessScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 147BD4D3AB3E9D75E3953F01 /* ChessScreen.swift */; };
@@ -28,11 +30,13 @@
 		5AF45485738E6DF5D4DA2833 /* GameID.swift in Sources */ = {isa = PBXBuildFile; fileRef = 151B46DC900B1EB04D670FC3 /* GameID.swift */; };
 		5B89A859975B4662C3D582C4 /* SokobanLevels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 967752FD587A83D9C28E1698 /* SokobanLevels.swift */; };
 		5F0665818AA21457817FA17A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 799C674A18DB8F0EE73097A1 /* Assets.xcassets */; };
+		60AC700ADA01C9E654D0E1CF /* KungFuXuezheUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB9EDEDB7358CF5A5D669A4A /* KungFuXuezheUITests.swift */; };
 		66580A92EE258D0967E218D2 /* SokobanPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02E6BA1DA303070D3039F212 /* SokobanPresentation.swift */; };
 		6E553DDCF0ACA71775EF90D6 /* Phase2UITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07AAA1BCA11FF9E388EC1354 /* Phase2UITests.swift */; };
 		70FADE688B22D61D4AC9F7C8 /* PlatformerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E56EA98673C553C41F1021C /* PlatformerUITests.swift */; };
 		73A42C6875966935B8988BBA /* Game2048Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD8DBAD899AA4491C929F046 /* Game2048Model.swift */; };
 		7546D24FB6D1BACDF0873A62 /* BreakoutScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FD7F1DDC5B48B9F02EC43BD /* BreakoutScene.swift */; };
+		79B186609D1CBE633588981D /* OrientationLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FCAA8F62A831BA30DE68EDE /* OrientationLock.swift */; };
 		7B6FA5F407FEDC3922CCDD56 /* SokobanScoring.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0CFAC44570F43A7B457942F /* SokobanScoring.swift */; };
 		883547DE80878B248846A20E /* SokobanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C2997DBF26264D106345033 /* SokobanScreen.swift */; };
 		8D649443B0BED3A94011BA08 /* Game2048UITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C46BD0A48EBCFD1158FCD53 /* Game2048UITests.swift */; };
@@ -63,6 +67,7 @@
 		D3D8D43F7DE384485E1D14CA /* ChessAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEC84909E5BC48C5EF7E1DE7 /* ChessAI.swift */; };
 		D45F55B14AA04C887206B938 /* ChessTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E27717AFDECB0C66BD5856D0 /* ChessTypes.swift */; };
 		DB2D95DF2D090C93F3CB7D47 /* SokobanHintSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60D8792ED855A345DB9170F3 /* SokobanHintSearch.swift */; };
+		DB4F7F7A6830893B2739E7FC /* KungFuXuezheScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D09703ED3586AFFB79B8B5F /* KungFuXuezheScreen.swift */; };
 		DD2B44EF5DDA2C5BA0322BDF /* ChessLaunchIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69CD44793F2B13454276CD36 /* ChessLaunchIntent.swift */; };
 		DF0DD9AAB9D75221A870EC47 /* GameCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B46653514B2751C4FDC0F20 /* GameCatalog.swift */; };
 		EA900BFDAF5D2175C37C8DFF /* BreakoutModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C19BC8FB65FD29456E31508F /* BreakoutModel.swift */; };
@@ -91,10 +96,12 @@
 		147BD4D3AB3E9D75E3953F01 /* ChessScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessScreen.swift; sourceTree = "<group>"; };
 		151B46DC900B1EB04D670FC3 /* GameID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameID.swift; sourceTree = "<group>"; };
 		1EEBC1B295A79685D57050F2 /* PlatformerScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformerScreen.swift; sourceTree = "<group>"; };
+		1FCAA8F62A831BA30DE68EDE /* OrientationLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrientationLock.swift; sourceTree = "<group>"; };
 		200E9BF675B3DF12A4D93D05 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		212ADCCED1709B38D5E4552B /* SokobanDPadRepeat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SokobanDPadRepeat.swift; sourceTree = "<group>"; };
 		2E56EA98673C553C41F1021C /* PlatformerUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformerUITests.swift; sourceTree = "<group>"; };
 		2F2A9BAEDE03A6A393AAFD61 /* ChessModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessModel.swift; sourceTree = "<group>"; };
+		3D09703ED3586AFFB79B8B5F /* KungFuXuezheScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KungFuXuezheScreen.swift; sourceTree = "<group>"; };
 		3FD7F1DDC5B48B9F02EC43BD /* BreakoutScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreakoutScene.swift; sourceTree = "<group>"; };
 		4B46653514B2751C4FDC0F20 /* GameCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCatalog.swift; sourceTree = "<group>"; };
 		4EC3C56B4EB6644A4ADCEE44 /* Phase1UITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase1UITests.swift; sourceTree = "<group>"; };
@@ -125,10 +132,12 @@
 		967752FD587A83D9C28E1698 /* SokobanLevels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SokobanLevels.swift; sourceTree = "<group>"; };
 		A0CFAC44570F43A7B457942F /* SokobanScoring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SokobanScoring.swift; sourceTree = "<group>"; };
 		AB73FD8E4BCB8644C31480C4 /* ZCOOLKuaiLe-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ZCOOLKuaiLe-Regular.ttf"; sourceTree = "<group>"; };
+		AB9EDEDB7358CF5A5D669A4A /* KungFuXuezheUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KungFuXuezheUITests.swift; sourceTree = "<group>"; };
 		AEC84909E5BC48C5EF7E1DE7 /* ChessAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessAI.swift; sourceTree = "<group>"; };
 		B8F7661FC8664D0D12297AC2 /* GomokuScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GomokuScreen.swift; sourceTree = "<group>"; };
 		BD4D9A00E872DC216744EE66 /* ShellUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellUITests.swift; sourceTree = "<group>"; };
 		C19BC8FB65FD29456E31508F /* BreakoutModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreakoutModel.swift; sourceTree = "<group>"; };
+		C51BBEC1D154D35EA1BBEC6B /* KungFuXuezheWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KungFuXuezheWebView.swift; sourceTree = "<group>"; };
 		C554AA6AA86A5CEFE947F1EC /* BreakoutUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreakoutUITests.swift; sourceTree = "<group>"; };
 		C6191F40D610EC690BB78109 /* MemoryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryScreen.swift; sourceTree = "<group>"; };
 		C8C390812F5AEBB8A0823487 /* MinesweeperModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinesweeperModel.swift; sourceTree = "<group>"; };
@@ -137,6 +146,7 @@
 		D1DC666E59E1D9DAAAE60CA4 /* MinesweeperUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinesweeperUITests.swift; sourceTree = "<group>"; };
 		D223512FD9577B7F4BA97D1E /* PlatformerScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformerScene.swift; sourceTree = "<group>"; };
 		D7C8C857C8D842B58865C2D4 /* SnakeScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnakeScene.swift; sourceTree = "<group>"; };
+		DA25EC49BE1BC013A99DF680 /* Web */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Web; path = ClassicGames/KungFuXuezhe/Web; sourceTree = SOURCE_ROOT; };
 		E27717AFDECB0C66BD5856D0 /* ChessTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessTypes.swift; sourceTree = "<group>"; };
 		E53E6FD003942E8BBFDD2053 /* GomokuModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GomokuModel.swift; sourceTree = "<group>"; };
 		ED42EFF91E06CB710821142D /* MemoryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryModel.swift; sourceTree = "<group>"; };
@@ -166,6 +176,7 @@
 				669ED0E80EC2C846EB87E078 /* ChessUITests.swift */,
 				6C46BD0A48EBCFD1158FCD53 /* Game2048UITests.swift */,
 				EF76299307FD6AEE40E2DB43 /* GomokuUITests.swift */,
+				AB9EDEDB7358CF5A5D669A4A /* KungFuXuezheUITests.swift */,
 				62D065CD76E5F3E4BA47D262 /* MemoryUITests.swift */,
 				D1DC666E59E1D9DAAAE60CA4 /* MinesweeperUITests.swift */,
 				4EC3C56B4EB6644A4ADCEE44 /* Phase1UITests.swift */,
@@ -210,6 +221,7 @@
 			isa = PBXGroup;
 			children = (
 				F070BE15FE60146126845FB6 /* ClassicGamesApp.swift */,
+				1FCAA8F62A831BA30DE68EDE /* OrientationLock.swift */,
 				200E9BF675B3DF12A4D93D05 /* RootView.swift */,
 			);
 			path = App;
@@ -227,6 +239,16 @@
 				E27717AFDECB0C66BD5856D0 /* ChessTypes.swift */,
 			);
 			path = Chess;
+			sourceTree = "<group>";
+		};
+		A33ADF0AF47776B7BDB3CBBA /* KungFuXuezhe */ = {
+			isa = PBXGroup;
+			children = (
+				3D09703ED3586AFFB79B8B5F /* KungFuXuezheScreen.swift */,
+				C51BBEC1D154D35EA1BBEC6B /* KungFuXuezheWebView.swift */,
+				DA25EC49BE1BC013A99DF680 /* Web */,
+			);
+			path = KungFuXuezhe;
 			sourceTree = "<group>";
 		};
 		A853FF81841DEE2AF2F4FC4A /* Game2048 */ = {
@@ -295,6 +317,7 @@
 				9CB13B1C020EB51E8739EB62 /* Chess */,
 				A853FF81841DEE2AF2F4FC4A /* Game2048 */,
 				F1EDF68C3616ABC09E10B7BE /* Gomoku */,
+				A33ADF0AF47776B7BDB3CBBA /* KungFuXuezhe */,
 				63CDF30BE7F50A97866521D2 /* Memory */,
 				B06DE722F6ADF37B9AA38CE3 /* Minesweeper */,
 				F41E756466B3335719DDAB5C /* Platformer */,
@@ -431,6 +454,7 @@
 			files = (
 				5F0665818AA21457817FA17A /* Assets.xcassets in Resources */,
 				C43EA0990DAE38AC535AD95B /* UIAppFonts.plist in Resources */,
+				2C116B153169F60F2FB5C97C /* Web in Resources */,
 				58AFE704C56E06484F061BB5 /* ZCOOLKuaiLe-OFL.txt in Resources */,
 				A02060C84991FB2DE026111F /* ZCOOLKuaiLe-Regular.ttf in Resources */,
 			);
@@ -447,6 +471,7 @@
 				FAA8551718F8944B3F2EB4A0 /* ChessUITests.swift in Sources */,
 				8D649443B0BED3A94011BA08 /* Game2048UITests.swift in Sources */,
 				D1A4A44CD19B0CCC797D39F4 /* GomokuUITests.swift in Sources */,
+				60AC700ADA01C9E654D0E1CF /* KungFuXuezheUITests.swift in Sources */,
 				CF5D328C28C2BFDD7BAADD92 /* MemoryUITests.swift in Sources */,
 				CA282880D3C4C1A23F2F7A53 /* MinesweeperUITests.swift in Sources */,
 				1D782FB27084FBF8236F715F /* Phase1UITests.swift in Sources */,
@@ -483,10 +508,13 @@
 				98DC2D895BB6BE7D84E2FF32 /* GomokuModel.swift in Sources */,
 				C5F081B36E3C2D03F4551A82 /* GomokuScreen.swift in Sources */,
 				10C1F24A8BB7FC2910683519 /* HomeView.swift in Sources */,
+				DB4F7F7A6830893B2739E7FC /* KungFuXuezheScreen.swift in Sources */,
+				4DD8F0844FA28015FA6A0819 /* KungFuXuezheWebView.swift in Sources */,
 				B75B0450964CA8BF8C58B700 /* MemoryModel.swift in Sources */,
 				9D5906AF954F7A037BC53075 /* MemoryScreen.swift in Sources */,
 				B0E2DC4D96026BD2157EAB54 /* MinesweeperModel.swift in Sources */,
 				54A1D0DF1C248A815AE8A755 /* MinesweeperScreen.swift in Sources */,
+				79B186609D1CBE633588981D /* OrientationLock.swift in Sources */,
 				9AC53D33F5F7698D9417E31A /* PlatformerModel.swift in Sources */,
 				F3CBDF67BCD044E32D50540B /* PlatformerScene.swift in Sources */,
 				CF252BEC7F96499AEBE03067 /* PlatformerScreen.swift in Sources */,
@@ -582,8 +610,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "经典小游戏";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
@@ -725,8 +753,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "经典小游戏";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;

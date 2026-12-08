@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>功夫学家</title>
+  <link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+  <div id="viewport">
+    <div id="stage">
+      <canvas id="game" width="1280" height="720"></canvas>
+
+      <div id="loading" class="overlay">
+        <div class="loading-title">功夫学家</div>
+        <div class="loading-sub">文洲正在铺开……</div>
+      </div>
+
+      <div id="scene-age" class="overlay hidden">
+        <img src="assets/ui/age-select.jpg" alt="先选一个年龄" draggable="false">
+        <button class="age-hot" data-age="6-7" style="left:9.1%;top:44%;width:24.4%;height:29%" aria-label="6-7岁"></button>
+        <button class="age-hot" data-age="8-9" style="left:38.4%;top:44%;width:24%;height:29%" aria-label="8-9岁"></button>
+        <button class="age-hot" data-age="10" style="left:66.5%;top:44%;width:24.6%;height:29%" aria-label="10岁"></button>
+      </div>
+
+      <div id="scene-scroll" class="overlay hidden">
+        <div id="scroll-clip">
+          <img id="scroll-img" alt="" draggable="false">
+        </div>
+        <div id="scroll-sub" class="subtitle"></div>
+        <button id="btn-skip" class="ghost-btn hidden">跳过</button>
+        <div id="pause-hint" class="pause-hint hidden">再点一下，继续</div>
+      </div>
+
+      <div id="walk-hud" class="hidden">
+        <div id="qi-walk" class="qi qi-walk hidden" aria-label="文气">
+          <span class="qi-label">文气</span>
+          <span class="qi-drops" id="qi-drops-walk"></span>
+        </div>
+        <div id="ink-walk" class="qi ink qi-walk hidden" aria-label="墨水">
+          <span class="qi-label">墨水</span>
+          <span class="qi-drops ink-drops" id="ink-drops-walk"></span>
+        </div>
+        <div id="say-box" class="say-box hidden">
+          <div class="say-name" id="say-name"></div>
+          <div class="say-text" id="say-text"></div>
+        </div>
+        <div id="joystick">
+          <div id="joy-base"><div id="joy-knob"></div></div>
+        </div>
+        <button id="btn-jump" type="button">跳</button>
+        <button id="btn-home-act" class="home-act hidden" type="button"></button>
+      </div>
+
+      <div id="scene-map" class="overlay hidden">
+        <img id="map-img" src="assets/scenes/world-map.jpg" alt="文洲地图" draggable="false">
+        <button class="map-hot" data-spot="origin" style="left:46%;top:2%;width:26%;height:20%" aria-label="文脉源头"></button>
+        <button class="map-hot" data-spot="shi" style="left:1%;top:28%;width:32%;height:54%" aria-label="藏诗阁"></button>
+        <button class="map-hot" data-spot="school" style="left:34%;top:24%;width:32%;height:58%" aria-label="学堂"></button>
+        <button class="map-hot" data-spot="dui" style="left:67%;top:28%;width:32%;height:54%" aria-label="对照林"></button>
+        <div id="map-say" class="say-box hidden">
+          <div class="say-name" id="map-say-name"></div>
+          <div class="say-text" id="map-say-text"></div>
+        </div>
+      </div>
+
+      <div id="scene-review" class="overlay hidden">
+        <div class="review-card">
+          <div class="review-title" id="review-title">诗架</div>
+          <div id="review-stats" class="review-stats"></div>
+          <div id="review-poems" class="review-poems hidden"></div>
+          <div id="review-lines" class="review-lines">
+            <button type="button" data-line="0">床前明月光</button>
+            <button type="button" data-line="1">疑是地上霜</button>
+            <button type="button" data-line="2">举头望明月</button>
+            <button type="button" data-line="3">低头思故乡</button>
+          </div>
+          <div class="review-bar">
+            <button type="button" id="btn-review-all">整首读</button>
+            <button type="button" id="btn-review-read">跟读</button>
+            <button type="button" id="btn-review-close">先这样</button>
+          </div>
+          <button id="btn-review-done" class="done-btn hidden" type="button">我读完了</button>
+        </div>
+      </div>
+
+      <div id="scene-quiz" class="overlay hidden">
+        <div id="qi" class="qi" aria-label="文气五滴">
+          <span class="qi-label">文气</span>
+          <span class="qi-drops" id="qi-drops"></span>
+        </div>
+        <div id="ink" class="qi ink" aria-label="墨水三滴">
+          <span class="qi-label">墨水</span>
+          <span class="qi-drops ink-drops" id="ink-drops"></span>
+        </div>
+        <div id="quiz-timer" class="quiz-timer hidden">12</div>
+        <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+        <div class="quiz-stage">
+          <img id="quiz-xiaomo" class="quiz-xiaomo" alt="小墨" draggable="false">
+          <img id="quiz-proj" class="quiz-proj hidden" alt="" draggable="false">
+          <div class="quiz-center">
+            <div id="quiz-q" class="quiz-q">床前明月光，<br>疑是地上——？</div>
+            <div id="brush-glow" class="brush-glow hidden">
+              <img src="assets/sprites/brush_closeup.png" alt="墨心笔亮起">
+            </div>
+          </div>
+          <div class="quiz-right">
+            <img id="quiz-monster" class="quiz-monster hidden" alt="残字崽" draggable="false">
+            <img id="quiz-fx" class="quiz-fx hidden" alt="" draggable="false">
+            <div class="cece-wrap">
+              <img id="quiz-cece" class="quiz-cece" alt="册册" draggable="false">
+              <div id="bubble" class="bubble hidden"></div>
+            </div>
+          </div>
+        </div>
+        <div id="cmd-bar" class="cmd-bar hidden">
+          <button id="btn-cmd-brush" type="button"><img class="cmd-ico" src="assets/ui/cmd-brush.png" alt="" draggable="false">墨笔</button>
+          <button id="btn-cmd-buzi" type="button"><img class="cmd-ico" src="assets/ui/seal-buzi.png" alt="" draggable="false">补字诀<span class="cost">1</span></button>
+          <button id="btn-cmd-moxi" type="button"><img class="cmd-ico" src="assets/ui/seal-moxi.png" alt="" draggable="false">墨洗<span class="cost">2</span></button>
+          <button id="btn-cmd-dian" type="button"><img class="cmd-ico" src="assets/ui/cmd-dian.png" alt="" draggable="false">点化</button>
+        </div>
+        <div class="quiz-bar">
+          <div id="order-board" class="order-board hidden">
+            <div id="order-slots" class="order-slots"></div>
+            <div id="order-pool" class="order-pool"></div>
+          </div>
+          <button class="opt" data-role="ans" type="button"></button>
+          <button class="opt" data-role="ans" type="button"></button>
+          <button class="opt" data-role="ans" type="button"></button>
+          <button id="btn-read" class="opt opt-read" type="button"><span class="read-big">读</span><span class="read-sub">跟读</span></button>
+          <button id="btn-hint" class="opt opt-hint hidden" type="button">提示</button>
+        </div>
+        <button id="btn-done" class="done-btn hidden" type="button">我读完了</button>
+        <div id="dianhua" class="dianhua hidden">
+          <div class="frost-char">霜</div>
+        </div>
+      </div>
+
+      <div id="skill-get" class="skill-get hidden" role="dialog">
+        <div class="skill-get-card">
+          <div id="skill-get-icon" class="skill-get-icon"></div>
+          <div id="skill-get-text" class="skill-get-text"></div>
+          <div class="skill-get-skip">点一下继续</div>
+        </div>
+      </div>
+
+      <div id="scene-door" class="overlay hidden">
+        <div class="end-card">
+          <div class="end-title" id="door-title">霜月小径</div>
+          <div class="end-body" id="door-body">阁门外，小径在雾里亮起来了。</div>
+          <button id="btn-enter-door" type="button">进霜月小径</button>
+          <button id="btn-door-back" class="ghost-btn door-back" type="button">再走走</button>
+        </div>
+      </div>
+
+      <div id="scene-end" class="overlay hidden">
+        <div class="end-card">
+          <div class="end-title" id="end-title">学堂走完了</div>
+          <div class="end-body" id="end-body">知识还没全部回家。</div>
+          <button id="btn-replay" type="button">再走一遍</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="js/audio.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
