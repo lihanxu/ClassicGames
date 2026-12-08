@@ -11,3 +11,7 @@
 5. 按 Run（⌘R）。模拟器打开后是首页，点一行就进入那一款。
 
 不需要 CocoaPods，也不需要再装 Swift Package。用到的都是系统框架。
+
+## 功夫学家
+
+首页「其他游戏」可进。当前竖切用 WKWebView 加载 `ClassicGames/KungFuXuezhe/Web` 里的 HTML5 包（与 `/workspace/功夫学家-霜月整关.zip` 走路版一致），进局默认横屏；外框负责返回和重新开始（重载页面）。不做原生重写。

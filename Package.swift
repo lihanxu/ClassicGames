@@ -8,7 +8,7 @@ let package = Package(
     targets: [
         .target(name: "SokobanLogic", path: "ClassicGames", exclude: [
             "App", "Breakout", "Chess", "Game2048", "Gomoku", "Memory", "Minesweeper",
-            "Platformer", "Resources", "Snake", "Shell/AppRouter.swift", "Shell/GameCatalog.swift",
+            "Platformer", "KungFuXuezhe", "Resources", "Snake", "Shell/AppRouter.swift", "Shell/GameCatalog.swift",
             "Shell/GameFrame.swift", "Shell/HomeView.swift", "Shell/ScoreStore.swift",
             "Sokoban/SokobanAudio.swift", "Sokoban/SokobanScreen.swift", "Sokoban/SokobanV4Chrome.swift"
         ], sources: [

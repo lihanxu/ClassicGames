@@ -4,6 +4,7 @@ import UIKit
 /// 应用入口。持有本机纪录，并把根导航交给 `RootView`。
 @main
 struct ClassicGamesApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var scores = ScoreStore()
     @State private var router = AppRouter()
     @State private var sokobanAudio = SokobanAudio()

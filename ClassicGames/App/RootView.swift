@@ -56,6 +56,8 @@ struct GameDestination: View {
             GomokuScreen()
         } else if id == .platformer {
             PlatformerScreen()
+        } else if id == .kungfuXuezhe {
+            KungFuXuezheScreen()
         } else {
             EmptyView()
         }

@@ -247,6 +247,7 @@ struct HomeView: View {
         case "memory": return "sokoban_entry_memory"
         case "gomoku": return "sokoban_entry_gomoku"
         case "platformer": return "sokoban_entry_platformer"
+        case "kungfuXuezhe": return "sokoban_entry_platformer"
         default: return "sokoban_entry_sokoban"
         }
     }

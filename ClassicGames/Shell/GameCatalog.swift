@@ -58,6 +58,12 @@ enum GameCatalog {
             title: "跑跳",
             hint: "按住左右跑，点一下跳跃，到达终点",
             rule: .higherOnEnd
+        ),
+        GameEntry(
+            id: .kungfuXuezhe,
+            title: "功夫学家",
+            hint: "横版走跳点选，把错字送回家",
+            rule: .higherOnEnd
         )
     ]
 }
