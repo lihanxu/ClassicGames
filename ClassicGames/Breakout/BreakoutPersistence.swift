@@ -36,7 +36,9 @@ public struct BreakoutRecords: Equatable, Codable, Sendable {
     }
 
     public func isUnlocked(_ levelIndex: Int) -> Bool {
-        levelIndex >= 1 && levelIndex <= unlockedThrough
+        levelIndex >= 1
+            && levelIndex <= unlockedThrough
+            && levelIndex <= BreakoutCatalog.deliveredLevelCount
     }
 
     public func levelBest(_ levelIndex: Int) -> Int? {
@@ -166,10 +168,19 @@ public struct BreakoutPersistence {
         }
         if let records = try? decoder.decode(BreakoutRecords.self, from: data),
            BreakoutStorageKey.compatibleSchemaVersions.contains(records.schemaVersion) {
-            return records
+            return migrateRecords(records)
         }
         // 纪录损坏时不闪退、不覆盖，返回空纪录让上层保留「无法恢复」语义之外的安全默认。
         return BreakoutRecords()
+    }
+
+    /// 已通关第 2 关的玩家直接解锁第 3 关；竖切通关时一般已经写成 3。
+    private func migrateRecords(_ records: BreakoutRecords) -> BreakoutRecords {
+        var next = records
+        if next.levelBests[2] != nil {
+            next.unlockedThrough = max(next.unlockedThrough, 3)
+        }
+        return next
     }
 
     public func saveRecords(_ records: BreakoutRecords) throws {

@@ -336,10 +336,11 @@ enum BreakoutAcceptanceSeed {
     }
 
     private static func highScoreRecords() -> BreakoutRecords {
-        BreakoutRecords(
-            levelBests: [1: 2000, 2: 2200],
-            tripBest: 4200,
-            unlockedThrough: 3,
+        let bests = Dictionary(uniqueKeysWithValues: (1...12).map { ($0, BreakoutLevels.perfectScore(levelIndex: $0)) })
+        return BreakoutRecords(
+            levelBests: bests,
+            tripBest: 32100,
+            unlockedThrough: 12,
             hasSeenFirstHint: true
         )
     }
@@ -387,7 +388,7 @@ enum BreakoutAcceptanceSeed {
             let records = BreakoutRecords(levelBests: [1: 2000], tripBest: nil, unlockedThrough: 2, hasSeenFirstHint: true)
             return (records, snap)
         case "all_complete":
-            var snap = freshSnapshot(level: 2, lives: 2, levelScore: 2200, tripScore: 4200, tripAtEntry: 2000, startLevel: 1)
+            var snap = freshSnapshot(level: 12, lives: 2, levelScore: 3400, tripScore: 32100, tripAtEntry: 28700, startLevel: 1)
             snap.world.bricks = snap.world.bricks.map { brick in
                 var next = brick
                 if next.kind.isBreakable { next.hitsRemaining = 0 }

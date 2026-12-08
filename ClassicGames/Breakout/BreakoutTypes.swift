@@ -318,9 +318,9 @@ public enum BreakoutLoadResult: Equatable, Sendable {
     case corrupted
 }
 
-/// 首轮竖切只交付 2 关；扩包时只改这个常量，不改规则。
+/// 当前交付 12 关；扩包时只改这个常量，不改规则。
 public enum BreakoutCatalog {
-    public static let deliveredLevelCount = 2
+    public static let deliveredLevelCount = 12
     public static let plannedLevelCount = 12
     public static let livesPerRun = 3
     public static let serveAngleDegrees = 15.0
