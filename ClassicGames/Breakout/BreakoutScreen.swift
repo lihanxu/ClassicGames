@@ -438,28 +438,40 @@ struct BreakoutScreen: View {
     // MARK: - Level select
 
     private var levelSelect: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 8) {
                 circleIconButton("icon_back", id: "breakout.select.back") {
                     model.leaveToHome(router: router)
                 }
-                Spacer()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("选择关卡")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(BreakoutPalette.textLight)
+                        .accessibilityIdentifier("breakout.select.title")
+                    Text("共 \(BreakoutCatalog.deliveredLevelCount) 关")
+                        .font(.system(size: 13))
+                        .foregroundStyle(BreakoutPalette.textMuted)
+                }
+                Spacer(minLength: 0)
             }
-            Text("选择关卡")
-                .font(.largeTitle.bold())
-                .foregroundStyle(BreakoutPalette.textLight)
-                .accessibilityIdentifier("breakout.select.title")
-            Text("共 \(BreakoutCatalog.deliveredLevelCount) 关")
-                .font(.subheadline)
-                .foregroundStyle(BreakoutPalette.textMuted)
-            VStack(spacing: 12) {
-                levelRow(index: 1, subtitle: "教学关 · 40 块全 1 击")
-                levelRow(index: 2, subtitle: "坚固砖、障碍与功能砖")
+            .padding(.leading, 16)
+            .padding(.trailing, 22)
+            .padding(.top, 8)
+
+            ScrollView {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3),
+                    spacing: 12
+                ) {
+                    ForEach(1...BreakoutCatalog.deliveredLevelCount, id: \.self) { index in
+                        levelTile(index: index)
+                    }
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 20)
+                .padding(.bottom, 24)
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 22)
-        .padding(.top, 8)
         .accessibilityIdentifier("breakout.select")
         .accessibilityElement(children: .contain)
         .overlay {
@@ -475,71 +487,156 @@ struct BreakoutScreen: View {
         }
     }
 
-    private func levelRow(index: Int, subtitle: String) -> some View {
+    /// 进行中只标当前行程所在关；高亮同一张卡。
+    private var inProgressSelectLevel: Int? {
+        guard let snap = model.session.persistence.snapshot(), !model.session.phase.isTerminal else {
+            return nil
+        }
+        return snap.world.levelIndex
+    }
+
+    private var highlightedSelectLevel: Int? {
+        if let current = inProgressSelectLevel {
+            return current
+        }
+        let records = model.session.records
+        return (1...BreakoutCatalog.deliveredLevelCount).first {
+            records.isUnlocked($0) && records.levelBest($0) == nil
+        }
+    }
+
+    private func levelTile(index: Int) -> some View {
         let records = model.session.records
         let unlocked = records.isUnlocked(index)
-        let inProgress = model.session.persistence.snapshot()?.world.levelIndex == index && !model.session.phase.isTerminal
+        let inProgress = inProgressSelectLevel == index
         let best = records.levelBest(index)
-        let current = inProgress ? model.session.tripScore : nil
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("第 \(index) 关")
-                    .font(.title3.bold())
-                    .foregroundStyle(BreakoutPalette.textLight)
-                Spacer()
-                if !unlocked {
-                    Text("未解锁")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(BreakoutPalette.textMuted)
-                } else if inProgress {
-                    Text("进行中")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(BreakoutPalette.cabinAmber)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .breakoutHUDChrome(cut: 4, fill: BreakoutPalette.cabinAmberBg, line: BreakoutPalette.cabinAmber, lineWidth: 1)
-                } else if best != nil {
-                    Text("已通关")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(BreakoutPalette.cyanLine)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .breakoutHUDChrome(cut: 4, fill: Color(red: 10/255, green: 32/255, blue: 36/255), line: BreakoutPalette.cyanLine, lineWidth: 1)
-                }
+        let selected = unlocked && highlightedSelectLevel == index
+        let line = tileLine(unlocked: unlocked, selected: selected)
+        let fill = tileFill(unlocked: unlocked, selected: selected)
+        let titleColor = unlocked ? BreakoutPalette.textLight : BreakoutPalette.textMuted
+        let midrunBricks = inProgress ? model.session.world.bricks : nil
+
+        return Button {
+            guard unlocked else { return }
+            if inProgress {
+                model.continueInProgress()
+            } else {
+                model.openLevel(index)
             }
-            Text(subtitle)
-                .font(.subheadline)
-                .foregroundStyle(BreakoutPalette.textMuted)
-            if let current {
-                Text("当前  " + String(current) + " 分")
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(BreakoutPalette.textLight)
-            } else if let best {
-                Text("最高分  " + String(best))
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(BreakoutPalette.textLight)
-            } else if unlocked {
-                Text("—")
-                    .font(.subheadline)
-                    .foregroundStyle(BreakoutPalette.textMuted)
-            }
-            if unlocked {
-                BreakoutCapsuleButton(
-                    title: inProgress ? "继续本关" : "开始本关",
-                    identifier: "breakout.select.level\(index)"
-                ) {
-                    if inProgress {
-                        model.continueInProgress()
+        } label: {
+            VStack(spacing: 0) {
+                ZStack {
+                    if unlocked {
+                        BreakoutLevelThumbnail(levelIndex: index, bricks: midrunBricks)
                     } else {
-                        model.openLevel(index)
+                        lockedPreview
                     }
                 }
+                .frame(height: 50)
+                .padding(.horizontal, 8)
+                .padding(.top, 8)
+
+                Text("第 \(index) 关")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(titleColor)
+                    .padding(.top, 4)
+
+                if !unlocked {
+                    Text("未解锁")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color(red: 88/255, green: 104/255, blue: 118/255))
+                        .padding(.top, 8)
+                } else if inProgress {
+                    Text("进行中")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(BreakoutPalette.cabinAmber)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 3)
+                        .breakoutHUDChrome(
+                            cut: 4,
+                            fill: BreakoutPalette.cabinAmberBg,
+                            line: BreakoutPalette.cabinAmber,
+                            lineWidth: 1
+                        )
+                        .padding(.top, 4)
+                    Text("当前  \(model.session.levelScore) 分")
+                        .font(.system(size: 11, weight: .bold).monospacedDigit())
+                        .foregroundStyle(BreakoutPalette.textLight)
+                        .padding(.top, 6)
+                } else if let best {
+                    Text("已通关")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(BreakoutPalette.cyanLine)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 3)
+                        .breakoutHUDChrome(
+                            cut: 4,
+                            fill: Color(red: 10/255, green: 32/255, blue: 36/255),
+                            line: BreakoutPalette.cyanLine,
+                            lineWidth: 1
+                        )
+                        .padding(.top, 4)
+                    Text("最高分  \(best)")
+                        .font(.system(size: 11, weight: .bold).monospacedDigit())
+                        .foregroundStyle(BreakoutPalette.textLight)
+                        .padding(.top, 6)
+                } else {
+                    Text("—")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(BreakoutPalette.textLight)
+                        .padding(.top, 10)
+                }
+                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, minHeight: 136, maxHeight: 136)
+            .background(fill, in: BreakoutCutCorner(cut: 8))
+            .overlay {
+                BreakoutSelectTileChrome(line: line, selected: selected, unlocked: unlocked)
+            }
+            .shadow(
+                color: selected ? Color(red: 40/255, green: 180/255, blue: 190/255).opacity(0.45) : .clear,
+                radius: selected ? 8 : 0
+            )
+            .contentShape(BreakoutCutCorner(cut: 8))
         }
-        .padding(16)
-        .breakoutHUDChrome(cut: 12, fill: BreakoutPalette.navyPanel, line: BreakoutPalette.cyanLine, lineWidth: 1.4)
-        .opacity(unlocked ? 1 : 0.55)
-        .accessibilityIdentifier("breakout.select.row\(index)")
+        .buttonStyle(.plain)
+        .disabled(!unlocked)
+        .accessibilityAddTraits(unlocked ? AccessibilityTraits() : .isStaticText)
+        .accessibilityLabel(tileAccessibilityLabel(index: index, unlocked: unlocked, best: best, inProgress: inProgress, current: inProgress ? model.session.levelScore : nil))
+        .accessibilityIdentifier(unlocked ? "breakout.select.level\(index)" : "breakout.select.row\(index)")
+    }
+
+    private func tileLine(unlocked: Bool, selected: Bool) -> Color {
+        if !unlocked { return Color(red: 22/255, green: 72/255, blue: 80/255) }
+        if selected { return Color(red: 160/255, green: 240/255, blue: 244/255) }
+        return BreakoutPalette.cyanLine
+    }
+
+    private func tileFill(unlocked: Bool, selected: Bool) -> Color {
+        if !unlocked { return BreakoutPalette.navyInset }
+        if selected { return Color(red: 16/255, green: 24/255, blue: 34/255) }
+        return BreakoutPalette.navyPanel
+    }
+
+    private var lockedPreview: some View {
+        ZStack {
+            BreakoutCutCorner(cut: 6)
+                .fill(BreakoutPalette.deck)
+                .overlay(BreakoutCutCorner(cut: 6).strokeBorder(Color(red: 22/255, green: 72/255, blue: 80/255), lineWidth: 1))
+            BreakoutSelectLockGlyph()
+                .frame(width: 26, height: 26)
+        }
+    }
+
+    private func tileAccessibilityLabel(index: Int, unlocked: Bool, best: Int?, inProgress: Bool, current: Int?) -> String {
+        if !unlocked { return "第 \(index) 关，未解锁" }
+        if inProgress, let current {
+            return "第 \(index) 关，进行中，当前 \(current) 分"
+        }
+        if let best {
+            return "第 \(index) 关，已通关，最高分 \(best)"
+        }
+        return "第 \(index) 关"
     }
 
     private func circleIconButton(_ image: String, id: String, action: @escaping () -> Void) -> some View {
@@ -554,6 +651,230 @@ struct BreakoutScreen: View {
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier(id)
         .accessibilityLabel(id.contains("back") ? "返回" : "暂停")
+    }
+}
+
+
+
+
+
+/// 选关格的切角框、刻度与选中短齿。
+private struct BreakoutSelectTileChrome: View {
+    var line: Color
+    var selected: Bool
+    var unlocked: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let cut: CGFloat = 8
+            let tick: CGFloat = 7
+            ZStack(alignment: .topLeading) {
+                BreakoutCutCorner(cut: cut)
+                    .strokeBorder(line, lineWidth: selected ? 1.6 : 1.2)
+                if unlocked {
+                    Path { p in
+                        let pairs: [(CGPoint, CGPoint)] = [
+                            (CGPoint(x: cut, y: 0), CGPoint(x: cut + tick, y: 0)),
+                            (CGPoint(x: w - cut - tick, y: 0), CGPoint(x: w - cut, y: 0)),
+                            (CGPoint(x: w, y: cut), CGPoint(x: w, y: cut + tick)),
+                            (CGPoint(x: w, y: h - cut - tick), CGPoint(x: w, y: h - cut)),
+                            (CGPoint(x: w - cut, y: h), CGPoint(x: w - cut - tick, y: h)),
+                            (CGPoint(x: cut + tick, y: h), CGPoint(x: cut, y: h)),
+                            (CGPoint(x: 0, y: h - cut), CGPoint(x: 0, y: h - cut - tick)),
+                            (CGPoint(x: 0, y: cut + tick), CGPoint(x: 0, y: cut))
+                        ]
+                        for (a, b) in pairs {
+                            p.move(to: a)
+                            p.addLine(to: b)
+                        }
+                    }
+                    .stroke(line, style: StrokeStyle(lineWidth: 1.2, lineCap: .butt))
+
+                    ForEach(Array(selectNodeSpots(width: w, height: h, cut: cut).enumerated()), id: \.offset) { _, pt in
+                        Circle()
+                            .fill(line)
+                            .frame(width: 3.2, height: 3.2)
+                            .position(pt)
+                    }
+                }
+                if selected {
+                    Path { p in
+                        let gap: CGFloat = 3
+                        let length: CGFloat = 8
+                        for i in 0..<4 {
+                            let ox = w - cut - 4 - CGFloat(i) * gap
+                            p.move(to: CGPoint(x: ox, y: 3))
+                            p.addLine(to: CGPoint(x: ox + 3, y: 3 + length))
+                            let ox2 = cut + 4 + CGFloat(i) * gap
+                            p.move(to: CGPoint(x: ox2, y: h - 3 - length))
+                            p.addLine(to: CGPoint(x: ox2 - 3, y: h - 3))
+                        }
+                    }
+                    .stroke(line.opacity(0.85), style: StrokeStyle(lineWidth: 1, lineCap: .butt))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func selectNodeSpots(width w: CGFloat, height h: CGFloat, cut: CGFloat) -> [CGPoint] {
+        [
+            CGPoint(x: cut, y: 0),
+            CGPoint(x: w, y: cut),
+            CGPoint(x: w - cut, y: h),
+            CGPoint(x: 0, y: h - cut)
+        ]
+    }
+}
+
+/// 未解锁预览区的锁形示意。
+private struct BreakoutSelectLockGlyph: View {
+    private let color = Color(red: 78/255, green: 112/255, blue: 122/255)
+
+    var body: some View {
+        Canvas { context, size in
+            let w = size.width
+            let h = size.height
+            let line = max(1.6, w * 0.10)
+            let bodyW = w * 0.64
+            let bodyH = h * 0.48
+            let bodyX = (w - bodyW) / 2
+            let bodyY = h * 0.42
+            var body = Path()
+            let cut = max(1.5, w * 0.12)
+            body.move(to: CGPoint(x: bodyX + cut, y: bodyY))
+            body.addLine(to: CGPoint(x: bodyX + bodyW - cut, y: bodyY))
+            body.addLine(to: CGPoint(x: bodyX + bodyW, y: bodyY + cut))
+            body.addLine(to: CGPoint(x: bodyX + bodyW, y: bodyY + bodyH - cut))
+            body.addLine(to: CGPoint(x: bodyX + bodyW - cut, y: bodyY + bodyH))
+            body.addLine(to: CGPoint(x: bodyX + cut, y: bodyY + bodyH))
+            body.addLine(to: CGPoint(x: bodyX, y: bodyY + bodyH - cut))
+            body.addLine(to: CGPoint(x: bodyX, y: bodyY + cut))
+            body.closeSubpath()
+            context.fill(body, with: .color(Color(red: 8/255, green: 12/255, blue: 16/255)))
+            context.stroke(body, with: .color(color), lineWidth: line)
+
+            let shW = w * 0.40
+            let lx = w / 2 - shW / 2
+            let rx = w / 2 + shW / 2
+            let top = bodyY - h * 0.34
+            var shackle = Path()
+            shackle.move(to: CGPoint(x: lx, y: bodyY + line / 2))
+            shackle.addLine(to: CGPoint(x: lx, y: top + shW / 2))
+            shackle.addArc(
+                center: CGPoint(x: w / 2, y: top + shW / 2),
+                radius: shW / 2,
+                startAngle: .degrees(180),
+                endAngle: .degrees(0),
+                clockwise: false
+            )
+            shackle.addLine(to: CGPoint(x: rx, y: bodyY + line / 2))
+            context.stroke(shackle, with: .color(color), style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
+
+            let kr = max(1.1, w * 0.055)
+            let kcy = bodyY + bodyH * 0.36
+            let hole = Path(ellipseIn: CGRect(x: w / 2 - kr, y: kcy - kr, width: kr * 2, height: kr * 2))
+            context.fill(hole, with: .color(color))
+            let slotW = max(1.2, w * 0.06)
+            let slot = Path(CGRect(x: w / 2 - slotW / 2, y: kcy, width: slotW, height: bodyH * 0.36))
+            context.fill(slot, with: .color(color))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// 已解锁关的砖阵缩略图；未解锁关不得调用。进行中关传入当前砖面，以免画回完整布局。
+private struct BreakoutLevelThumbnail: View {
+    let levelIndex: Int
+    var bricks: [BreakoutBrick]? = nil
+
+    var body: some View {
+        Canvas { context, size in
+            let inset = CGRect(x: 0, y: 0, width: size.width, height: size.height)
+            let frame = BreakoutCutCorner(cut: 6).path(in: inset)
+            context.fill(frame, with: .color(BreakoutPalette.deck))
+            context.stroke(frame, with: .color(BreakoutPalette.cyanLine), lineWidth: 1)
+
+            let field = BreakoutField()
+            let source = (bricks ?? BreakoutLevels.layout(levelIndex: levelIndex, field: field))
+                .filter { !$0.isDestroyed }
+            guard !source.isEmpty else { return }
+            let padX: CGFloat = 5
+            let gap: CGFloat = 0.9
+            let innerW = size.width - padX * 2
+            let brickW = (innerW - 7 * gap) / 8
+            let brickH = max(3.2, brickW * 16 / 36)
+            // 进行中也按完整关卡行数留白，中局缺砖不会把缩略图撑满。
+            let catalog = BreakoutLevels.layout(levelIndex: levelIndex, field: field)
+            let rowCount = 1 + (catalog.map { rowIndex(of: $0, field: field) }.max() ?? 0)
+            let stackH = CGFloat(rowCount) * brickH + CGFloat(max(rowCount - 1, 0)) * gap
+            let padY = max(3, (size.height - stackH) / 2)
+            let originX = field.innerMinX + field.sideMargin
+            let stride = field.brickWidth + field.brickGap
+            let top = field.innerMaxY - field.topBrickMargin
+
+            for brick in source {
+                let col = (brick.x - originX) / stride
+                let row = ((top - field.brickHeight - brick.y) / (field.brickHeight + field.brickGap))
+                let x = padX + CGFloat(col) * (brickW + gap)
+                let y = padY + CGFloat(row) * (brickH + gap)
+                let rect = CGRect(x: x, y: y, width: brickW, height: brickH)
+                let colors = thumbnailColors(for: brick)
+                context.fill(Path(rect), with: .color(colors.fill))
+                context.stroke(Path(rect), with: .color(colors.edge), lineWidth: 0.6)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func rowIndex(of brick: BreakoutBrick, field: BreakoutField) -> Int {
+        let top = field.innerMaxY - field.topBrickMargin
+        return Int(((top - field.brickHeight - brick.y) / (field.brickHeight + field.brickGap)).rounded())
+    }
+
+    private func thumbnailColors(for brick: BreakoutBrick) -> (fill: Color, edge: Color) {
+        switch brick.kind {
+        case .oneHit:
+            return oneHitTint(brick.ceramic.sciFiTint)
+        case .twoHit:
+            return (
+                Color(red: 32/255, green: 59/255, blue: 70/255),
+                Color(red: 64/255, green: 132/255, blue: 148/255)
+            )
+        case .unbreakable:
+            return (
+                Color(red: 40/255, green: 44/255, blue: 52/255),
+                Color(red: 90/255, green: 100/255, blue: 112/255)
+            )
+        case .power:
+            return (
+                Color(red: 28/255, green: 40/255, blue: 48/255),
+                BreakoutPalette.cyanLine
+            )
+        }
+    }
+
+    private func oneHitTint(_ name: String) -> (fill: Color, edge: Color) {
+        let rgb = edgeRGB(name)
+        let fill = Color(
+            red: (20 + (rgb.0 - 20) * 0.45) / 255,
+            green: (22 + (rgb.1 - 22) * 0.45) / 255,
+            blue: (30 + (rgb.2 - 30) * 0.45) / 255
+        )
+        let edge = Color(red: rgb.0 / 255, green: rgb.1 / 255, blue: rgb.2 / 255)
+        return (fill, edge)
+    }
+
+    private func edgeRGB(_ name: String) -> (Double, Double, Double) {
+        switch name {
+        case "ice": return (86, 132, 164)
+        case "gold": return (158, 136, 70)
+        case "coral": return (158, 96, 96)
+        case "teal": return (52, 140, 136)
+        default: return (168, 118, 64)
+        }
     }
 }
 
