@@ -1,0 +1,72 @@
+# 《功夫学家》Godot 起步工程
+
+这是一个 Godot 4.x 的最小可运行原型骨架，目标为横屏 2D 移动端。
+
+## 当前包含
+- 主场景和玩家场景
+- 基础左右移动、跳跃
+- 键盘调试输入
+- 屏幕触控按钮（左右、跳跃、攻击、技能）
+- 功夫小子逐帧动画和竹林练功场
+- 练功木桩、命中反馈和连击计数
+- 古诗补句和蓄力技能「竹影拳」
+- iOS 兼容渲染器设置
+
+## 打开项目
+1. 用 Godot 4.8 导入本目录中的 `project.godot`。
+2. 按 F5 进入练功场。在 `scenes/player/player.tscn` 中按 F6 可单独预览待机动画。根目录的 `player.tscn` 引用同一个场景。
+3. A/D 或左右键移动，空格或上键跳跃，J 出拳，K 打开诗诀卷轴。可以同时按屏幕上的方向和跳跃按钮。
+
+## 竹林练功场
+`scenes/main/main.tscn` 管理玩家、地面和边界，引用 `scenes/levels/bamboo_court.tscn`。练功场宽 3200 像素，地面碰撞线在 y = 660。镜头只跟随水平移动。山谷和两层竹林以不同速度滚动，石台与旗帜固定在场地中。竹叶由 `scripts/bamboo_leaves.gd` 绘制。场景内的旗帜为装饰。
+
+工程默认使用 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 显示中文。原始 TTF 和 [OFL 授权文本](assets/fonts/OFL.txt) 保存在 `assets/fonts/` 下。新增导出预设时，请将 `assets/fonts/OFL.txt` 加入非资源文件的导出列表。
+
+## 横屏全屏适配
+以 1280 × 720 为基准，使用 `canvas_items` 和 `expand`。宽屏会显示更多左右景物，角色、木桩与碰撞区域保持原比例。较窄的横屏由镜头等比缩放，保持地面高度。场地两端的镜头范围包含安全边距，远山按视差行程延伸，石台分段镜像铺设。
+
+`scripts/main.gd` 将系统安全区从屏幕像素换算到视口坐标，标题、连击和触控按键随安全区定位。新增屏幕操作请放在 `HUD/Controls` 下，使用对应角落的锚点。修改适配后运行下方测试，并在模拟器中检查左右边界的实际画面，几何范围检查无法发现所有渲染缺口。
+
+使用项目的 godot-ios-test Skill 生成当前版本的全屏截图和验证报告。
+
+## V0.4 木桩练习
+向右走到木桩前，面向木桩点按 J 或「攻」。每次按下出一拳，持续按住不会重复出拳。收招前的 0.18 秒内可提前按下一拳。按住方向跳过木桩，可以从另一侧练习。
+
+- 出拳动画第 3、4 帧检测前方碰撞层 2，每拳最多命中一次。落空不扣耐久。
+- 木桩有 50 点耐久，每拳默认扣 10 点。打空耐久后显示「练习完成」，1.6 秒后自动恢复。
+- 每次命中刷新 1.25 秒连击计时。超时只清零连击，木桩已扣的耐久保留。
+- 玩家逻辑位于 `scripts/player.gd`，木桩场景位于 `scenes/objects/training_dummy.tscn`，命中闪光由 `scripts/hit_effect.gd` 绘制。
+
+## V0.5 诗诀与竹影拳
+1. 点「技」或按 K 打开卷轴。答题时，角色动作、木桩恢复和连击计时一起暂停。
+2. 点选下一句，或按数字键 1、2、3。答错会给提示，可继续作答。点「返回」或按 Esc 放弃本次答题，题目保留。
+3. 答对后，卷轴展示完整诗句并自动收起。「技」变成「拳」。靠近木桩，按「攻」「拳」、J 或 K 均可出招。
+4. 竹影拳造成普通拳三倍的伤害，默认扣 30 点耐久，最多扣至零。落空或木桩正在恢复时保留蓄力。有效命中后恢复普通拳。
+
+`scripts/poetry_scroll.gd` 中的 `VERSES` 包含六道五言诗题，按顺序循环。每题从其他诗句中取两个干扰项，三个选项随机排列。题目进度只在当前场景内保留。
+
+## 角色动画
+`assets/characters/kung_fu_boy/animations.tres` 将 26 张透明 PNG 绑定到 AnimatedSprite2D。原图为 384 × 336，脚底基准点为 (192, 320)，场景按 0.5 倍展示。待机为 6 帧 6 FPS，跑步为 8 帧 12 FPS，起跳和下落各 3 帧 7 FPS，出拳为 6 帧 12 FPS。
+
+可查看[动作预览](../Documents/DevelopmentNotes/kung-fu-boy.gif)。预览背景仅用于展示动作。修改角色造型后，可在安装了 Node.js 和 sharp 0.35 的环境中，从 KungFuScholar 目录运行 `node Tools/kung_fu_boy.cjs` 重新生成帧。运行游戏无需 Node.js。
+
+从 KungFuScholar 目录执行以下命令可在 macOS 上重新导入资源并验证中文显示所需字形、场景边界、镜头、动画、键盘和模拟双指操作。
+
+```sh
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path GodotProject --import
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path GodotProject --fixed-fps 60 --script ../Tools/check_player.gd
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path GodotProject --fixed-fps 60 --script ../Tools/check_training.gd
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path GodotProject --fixed-fps 60 --script ../Tools/check_fullscreen.gd
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path GodotProject --fixed-fps 60 --script ../Tools/check_skill.gd
+```
+
+## iOS 导出准备
+1. 在 Godot 中打开 Editor > Manage Export Templates，安装与 Godot 编辑器版本匹配的导出模板。
+2. Project > Export，添加 iOS 预设。
+3. 填写唯一 Bundle Identifier，例如 `com.yourstudio.kungfuscholar`。
+4. 填写 Apple Team ID（需要 Apple Developer 签名配置时使用）。
+5. 导出 Xcode 项目到单独的空目录。
+6. 打开导出的 `.xcodeproj`，在 Signing & Capabilities 中选择你的 Team。
+7. 连接 iPhone，信任设备并选择它作为运行目标，然后 Build & Run。
+
+具体步骤请以 Godot 官方 iOS 导出文档和当前 Xcode 界面为准。不要把个人 Team ID 或签名证书提交到 Git。

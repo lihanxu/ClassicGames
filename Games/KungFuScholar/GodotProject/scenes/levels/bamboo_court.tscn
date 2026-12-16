@@ -1,0 +1,89 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/environments/bamboo/valley.png" id="1_valley"]
+[ext_resource type="Texture2D" path="res://assets/environments/bamboo/grove.png" id="2_grove"]
+[ext_resource type="Texture2D" path="res://assets/environments/bamboo/terrace.png" id="3_stone"]
+[ext_resource type="Texture2D" path="res://assets/environments/bamboo/banner.png" id="4_banner"]
+[ext_resource type="Script" path="res://scripts/bamboo_leaves.gd" id="5_wind"]
+[ext_resource type="Script" path="res://scripts/bamboo_court.gd" id="6_court"]
+
+[node name="BambooCourt" type="Node2D"]
+texture_filter = 4
+script = ExtResource("6_court")
+
+[node name="Dawn" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.1, 1)
+
+[node name="Valley" type="Sprite2D" parent="Dawn"]
+position = Vector2(-6, 138)
+scale = Vector2(0.74, 0.74)
+texture = ExtResource("1_valley")
+centered = false
+
+[node name="Forest" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.65, 1)
+
+[node name="West" type="Sprite2D" parent="Forest"]
+position = Vector2(145, 299)
+scale = Vector2(0.43, 0.44)
+texture = ExtResource("2_grove")
+
+[node name="Middle" type="Sprite2D" parent="Forest"]
+position = Vector2(1195, 309)
+scale = Vector2(0.36, 0.43)
+texture = ExtResource("2_grove")
+flip_h = true
+
+[node name="Deep" type="Sprite2D" parent="Forest"]
+position = Vector2(1615, 326)
+scale = Vector2(0.44, 0.41)
+texture = ExtResource("2_grove")
+modulate = Color(0.76, 0.93, 0.91, 1)
+
+[node name="East" type="Sprite2D" parent="Forest"]
+position = Vector2(2405, 306)
+scale = Vector2(0.43, 0.44)
+texture = ExtResource("2_grove")
+flip_h = true
+
+[node name="Near" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.88, 1)
+
+[node name="West" type="Sprite2D" parent="Near"]
+position = Vector2(10, 237)
+scale = Vector2(0.47, 0.53)
+texture = ExtResource("2_grove")
+modulate = Color(0.69, 0.82, 0.86, 1)
+
+[node name="Middle" type="Sprite2D" parent="Near"]
+position = Vector2(1475, 214)
+scale = Vector2(0.52, 0.56)
+texture = ExtResource("2_grove")
+
+[node name="East" type="Sprite2D" parent="Near"]
+position = Vector2(2930, 199)
+scale = Vector2(0.5, 0.57)
+texture = ExtResource("2_grove")
+flip_h = true
+modulate = Color(0.69, 0.82, 0.86, 1)
+
+[node name="Paving" type="Node2D" parent="."]
+position = Vector2(0, 627)
+scale = Vector2(0.42, 0.42)
+
+[node name="Tile" type="Sprite2D" parent="Paving"]
+texture = ExtResource("3_stone")
+centered = false
+
+[node name="WestBanner" type="Sprite2D" parent="."]
+position = Vector2(272, 514)
+scale = Vector2(0.165, 0.165)
+texture = ExtResource("4_banner")
+
+[node name="EastBanner" type="Sprite2D" parent="."]
+position = Vector2(2907, 514)
+scale = Vector2(0.165, 0.165)
+texture = ExtResource("4_banner")
+
+[node name="Wind" type="Node2D" parent="."]
+script = ExtResource("5_wind")

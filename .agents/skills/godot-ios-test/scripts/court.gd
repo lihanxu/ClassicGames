@@ -1,0 +1,213 @@
+extends Node
+# Staged as a temporary autoload, never attached to the playable source project.
+const RUN := "@RUN@"
+const SUITE := "@SUITE@"
+var folder: String
+var log_file: FileAccess
+var errors := 0
+var scene: Node
+var player: CharacterBody2D
+var post: Node
+var rendered := false
+
+func _ready():
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    rendered = DisplayServer.get_name() != "headless"
+    if OS.get_name() == "iOS":
+        folder = OS.get_environment("HOME").path_join("Documents").path_join(RUN)
+    else:
+        folder = OS.get_environment("KFS_OUTPUT")
+    if folder.is_empty() or DirAccess.dir_exists_absolute(folder):
+        queue_free()
+        return
+    if DirAccess.make_dir_recursive_absolute(folder) != OK:
+        push_error("Cannot create test directory")
+        return
+    log_file = FileAccess.open(folder.path_join("report.txt"), FileAccess.WRITE)
+    if log_file:
+        run.call_deferred()
+
+func record(line: String):
+    print(line)
+    log_file.store_line(line)
+    log_file.flush()
+
+func check(ok: bool, label: String):
+    if not ok:
+        errors += 1
+    record(("PASS " if ok else "FAIL ") + label)
+
+func tick(count: int):
+    for i in count:
+        await get_tree().physics_frame
+
+func touch(index: int, button: Button, down: bool):
+    var event := InputEventScreenTouch.new()
+    event.index = index
+    event.position = button.get_global_rect().get_center()
+    event.pressed = down
+    get_tree().root.push_input(event, true)
+
+func finger(index: int, action: String, down: bool):
+    touch(index, scene.ui.get_node(action), down)
+
+func shot(id: String):
+    record("%s position=%s durability=%d combo=%d" % [id, player.position, post.durability, post.combo])
+    if not rendered:
+        return
+    await RenderingServer.frame_post_draw
+    var image := get_viewport().get_texture().get_image()
+    if image == null or image.is_empty():
+        check(false, "Empty capture " + id)
+        return
+    check(image.get_size() == DisplayServer.window_get_size(), "Framebuffer " + str(image.get_size()))
+    if id.begins_with("edge"):
+        var covered := true
+        for x in range(0, image.get_width(), 5):
+            var pixel := image.get_pixel(x, image.get_height() - 14)
+            if pixel.b > 0.8 and pixel.r > 0.6:
+                covered = false
+        check(covered, "Paving covers bottom " + id)
+    check(image.save_png(folder.path_join(id + ".png")) == OK, "Screenshot " + id)
+
+func reset_court():
+    if scene:
+        get_tree().paused = false
+        get_tree().reload_current_scene()
+        await get_tree().scene_changed
+    await tick(36)
+    scene = get_tree().current_scene
+    player = scene.get_node("Player")
+    post = scene.get_node("TrainingDummy")
+    check(player.is_on_floor() and is_equal_approx(player.position.x, 640.0) and not player.charged
+        and post.durability == 50 and post.combo == 0 and scene.ui.visible and not scene.scroll.visible
+        and not get_tree().paused, "Court ready")
+
+func safe_area() -> Rect2:
+    if OS.has_feature("mobile"):
+        return Rect2(DisplayServer.get_display_safe_area())
+    return Rect2(Vector2.ZERO, DisplayServer.window_get_size())
+
+func layout():
+    var view := get_viewport()
+    var stretch := view.get_stretch_transform()
+    var window := Vector2(DisplayServer.window_get_size())
+    var safe := safe_area()
+    record("Window %s viewport %s safe %s" % [window, view.get_visible_rect(), safe])
+    check(window.x > window.y, "Landscape")
+    check(stretch.origin.is_zero_approx() and (stretch * view.get_visible_rect()).size.is_equal_approx(window), "Full window")
+    for item in scene.ui.get_children():
+        if item is Control:
+            var area: Rect2 = stretch * item.get_global_rect()
+            check(safe.grow(-10).encloses(area), "Safe " + item.name + " " + str(area))
+
+func approach():
+    finger(0, "move_right", true)
+    await tick(20)
+    check(player.velocity.x > 0 and player.sprite.animation == &"run", "Run")
+    await tick(28)
+    finger(0, "move_right", false)
+    await tick(6)
+    check(absf(player.position.x - 873) < 1, "Post collision")
+
+func strike(expected: int, count: int, picture := ""):
+    finger(1, "attack", true)
+    await tick(3)
+    finger(1, "attack", false)
+    for i in 45:
+        if post.durability == expected:
+            break
+        await tick(1)
+    check(post.durability == expected and post.combo == count, "Hit %d to %d" % [count, expected])
+    if picture != "":
+        await tick(4)
+        await shot(picture)
+    for i in 45:
+        if player.sprite.animation != &"attack":
+            break
+        await tick(1)
+
+func skill():
+    var scroll = scene.scroll
+    finger(1, "skill", true)
+    await tick(4)
+    finger(1, "skill", false)
+    await tick(4)
+    check(scroll.visible and get_tree().paused, "Paused for poem")
+    if rendered:
+        var rect: Rect2 = get_viewport().get_stretch_transform() * scroll.paper.get_global_rect().grow(24)
+        check(safe_area().encloses(rect), "Scroll safety")
+    await shot("poem")
+    var poem: Array = scroll.VERSES[scroll.verse]
+    var answer: Button
+    for choice in scroll.choices:
+        if choice.text.ends_with(poem[3]):
+            answer = choice
+    check(answer != null, "Continuation available")
+    if not answer:
+        return
+    touch(2, answer, true)
+    await tick(3)
+    touch(2, answer, false)
+    await tick(4)
+    check(scroll.line.text == poem[2] + "，" + poem[3] + "。", "Complete poem")
+    await shot("correct")
+    await tick(88)
+    check(not get_tree().paused and player.charged and scene.charge_label.visible, "Charge ready")
+    if get_tree().paused:
+        return
+    await shot("ready")
+    await strike(20, 1, "power")
+    check(not player.charged, "Charge spent")
+
+func training():
+    for i in range(1, 6):
+        await strike(50 - i * 10, i, "combo" if i == 5 else "")
+    await tick(102)
+    check(post.durability == 50 and post.combo == 0, "Round reset")
+    finger(0, "move_right", true)
+    finger(1, "jump", true)
+    await tick(4)
+    finger(1, "jump", false)
+    await tick(23)
+    check(not player.is_on_floor() and player.velocity.x > 0 and not post.get_node("Plate").visible, "Two-finger jump")
+    await shot("jump")
+    await tick(18)
+    finger(0, "move_right", false)
+    await tick(34)
+    check(player.position.x > post.position.x and player.is_on_floor(), "Cleared post")
+    finger(0, "move_left", true)
+    await tick(20)
+    finger(0, "move_left", false)
+    check(player.sprite.flip_h, "Facing left")
+    await strike(40, 1, "reverse")
+    for side in ["left", "right"]:
+        player.position.x = 145 if side == "left" else 3055
+        finger(0, "move_" + side, true)
+        await tick(39)
+        check(player.is_on_wall(), "Wall " + side)
+        finger(0, "move_" + side, false)
+        await tick(30)
+        await shot("edge_" + side)
+
+func run():
+    await tick(30)
+    record("RUN %s %s" % [RUN, SUITE])
+    record("Godot %s | %s %s | %s | %s" % [Engine.get_version_info().string, OS.get_name(), OS.get_version(), OS.get_model_name(), RenderingServer.get_video_adapter_name()])
+    await reset_court()
+    if rendered:
+        layout()
+    if SUITE in ["skill", "all"]:
+        await approach()
+        await skill()
+        await reset_court()
+    if SUITE in ["training", "all"]:
+        await approach()
+        await training()
+        await reset_court()
+    await shot("court")
+    record("DONE failures=%d" % errors)
+    log_file.close()
+    if OS.get_name() != "iOS":
+        get_tree().quit(0 if errors == 0 else 1)
+    queue_free()

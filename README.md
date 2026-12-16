@@ -15,3 +15,7 @@
 ## 功夫学家
 
 首页「其他游戏」可进。当前竖切用 WKWebView 加载 `ClassicGames/KungFuXuezhe/Web` 里的 HTML5 包（与 `/workspace/功夫学家-霜月整关.zip` 走路版一致），进局默认横屏；外框负责返回和重新开始（重载页面）。不做原生重写。
+
+### 功夫学家 · Godot 横屏版
+
+独立工程、运行说明和关卡计划见 [Games/KungFuScholar](Games/KungFuScholar/)。使用 Godot 4.8 打开其中的 `GodotProject/project.godot`。现有 iOS 合集仍从上面的 Web 入口启动。

@@ -1,0 +1,52 @@
+[gd_scene format=3 uid="uid://c0ilmr0h2w77d"]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/levels/bamboo_court.tscn" id="3_court"]
+[ext_resource type="PackedScene" path="res://scenes/objects/training_dummy.tscn" id="4_dummy"]
+
+[sub_resource type="Gradient" id="ShadowFalloff"]
+colors = PackedColorArray(0.16, 0.08, 0.04, 0.6, 0.16, 0.08, 0.04, 0)
+
+[sub_resource type="GradientTexture2D" id="Shadow"]
+gradient = SubResource("ShadowFalloff")
+width = 128
+height = 24
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="RectangleShape2D" id="Floor"]
+size = Vector2(3200, 100)
+
+[sub_resource type="RectangleShape2D" id="Wall"]
+size = Vector2(100, 900)
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="BambooCourt" parent="." instance=ExtResource("3_court")]
+
+[node name="Terrain" type="StaticBody2D" parent="."]
+
+[node name="Floor" type="CollisionShape2D" parent="Terrain"]
+position = Vector2(1600, 710)
+shape = SubResource("Floor")
+
+[node name="Left" type="CollisionShape2D" parent="Terrain"]
+position = Vector2(12, 260)
+shape = SubResource("Wall")
+
+[node name="Right" type="CollisionShape2D" parent="Terrain"]
+position = Vector2(3188, 260)
+shape = SubResource("Wall")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+position = Vector2(640, 660)
+texture = SubResource("Shadow")
+
+[node name="TrainingDummy" parent="." instance=ExtResource("4_dummy")]
+position = Vector2(940, 660)
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector2(640, 660)
