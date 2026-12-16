@@ -47,7 +47,7 @@ func answer(by_touch: bool) -> void:
     check(current_scene.ui.get_node("skill").text == "拳", "Ready button")
 
 func run() -> void:
-    change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+    change_scene_to_file("res://scenes/main/main.tscn")
     await scene_changed
     player = current_scene.get_node("Player")
     dummy = current_scene.get_node("TrainingDummy")

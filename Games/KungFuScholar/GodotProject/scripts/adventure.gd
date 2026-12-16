@@ -1,0 +1,237 @@
+extends "res://scripts/main.gd"
+
+enum Step { POST, TRAIL, GUARD, EXIT }
+const SEALS := [1680.0, 2370.0, 3060.0]
+const BOSS_X := 4350.0
+const FINISH := 5170.0
+const MENU := ["回到首页", "home"]
+
+var menu := preload("res://scripts/trial_menu.gd").new()
+var guardian := preload("res://scripts/guardian.gd").new()
+var path := preload("res://scripts/trial_path.gd").new()
+var step := Step.POST
+var clock := 0.0
+var elapsed := 0.0
+var attempts := 0
+var hurt := 0
+var immune := 0.0
+var saved := [false, false, false]
+var pulse := -1.0
+var cooldown := 2.5
+var hint: Label
+var lives: Label
+var pause_button: Button
+var notice := ""
+var notice_left := 0.0
+var started := false
+
+func _ready():
+    court_width = 5660
+    $Terrain/Floor.shape = $Terrain/Floor.shape.duplicate()
+    $Terrain/Floor.shape.size.x = court_width
+    $Terrain/Floor.position.x = court_width / 2.0
+    $Terrain/Right.position.x = court_width - 12
+    var court := $BambooCourt
+    for branch in ["Forest", "Near"]:
+        var layer := court.get_node(branch)
+        for x in [3290, 3810, 4620, 4940]:
+            var grove := layer.get_node("East").duplicate() as Sprite2D
+            grove.position.x = x + (155 if branch == "Near" else -280)
+            grove.flip_h = x in [3290, 4620]
+            layer.add_child(grove)
+    court.get_node("EastBanner").position.x = 3740
+    super()
+    path.level = self
+    add_child(path)
+    add_child(guardian)
+    guardian.position = Vector2(BOSS_X,660)
+    guardian.struck.connect(_on_guard_hit)
+    guardian.blocked.connect(func(): _notify("灵盾挡住了！点技答题，再出拳"))
+    $HUD.add_child(menu)
+    menu.selected.connect(_action)
+    _build_status()
+    menu.fit(Rect2(ui.position,ui.size))
+    if get_tree().has_meta("replay_trial"):
+        get_tree().remove_meta("replay_trial")
+        _action("start")
+    else:
+        _home()
+
+func _apply_layout(view: Vector2, safe: Rect2) -> void:
+    super(view, safe)
+    if menu.is_inside_tree():
+        menu.fit(safe)
+
+func _build_status():
+    hint = _label(ui, "", Rect2(-266, 96, 532, 53), 26)
+    hint.name = "Objective"
+    hint.set_anchors_preset(Control.PRESET_CENTER_TOP, true)
+    hint.add_theme_stylebox_override("normal", _style(Color("#113933ed"), 19, 2))
+    lives = _label(ui, "", Rect2(28, 90, 174, 46), 24)
+    lives.add_theme_stylebox_override("normal", _style(Color("#933517ed"), 12))
+    pause_button = Button.new()
+    pause_button.text = "暂停"
+    pause_button.position = Vector2(-152, 24)
+    pause_button.size = Vector2(124,64)
+    pause_button.focus_mode = Control.FOCUS_NONE
+    pause_button.add_theme_font_size_override("font_size", 27)
+    pause_button.add_theme_color_override("font_color", Color("#fff0c8"))
+    for state in ["normal","pressed","hover"]:
+        pause_button.add_theme_stylebox_override(state, _style(Color("#103833ed"),14))
+    ui.add_child(pause_button)
+    pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT, true)
+    pause_button.pressed.connect(_action.bind("pause"))
+    combo_label.position.y = 105
+    _update_goal()
+
+func _home():
+    ui.hide()
+    menu.present("start","功夫学家","破木桩    集字印    战师父","向右出发，答对诗句可使出竹影拳",
+        [["开始闯关","start"],["自由练功","practice"]])
+
+func _action(action: String):
+    match action:
+        "practice":
+            get_tree().change_scene_to_file.call_deferred("res://scenes/main/main.tscn")
+        "home":
+            get_tree().reload_current_scene.call_deferred()
+        "pause":
+            if not started or scroll.visible or menu.visible:
+                return
+            ui.hide()
+            menu.present("pause","小憩片刻",hint.text,"本局用时  " + _time(),[["继续闯关","resume"],MENU])
+        "retry":
+            attempts += 1
+            player.health = player.max_health
+            player.position = Vector2(1210 if step == Step.TRAIL else 3760,660)
+            player.velocity = Vector2.ZERO
+            player.sprite.flip_h = false
+            player.charged = false
+            _show_charge(false)
+            player.get_node("Camera2D").reset_smoothing()
+            guardian.reset()
+            pulse = -1
+            cooldown = 2.5
+            immune = 1.0
+            _notify("继续挑战，加油！")
+            ui.show()
+        "replay":
+            get_tree().set_meta("replay_trial", true)
+            get_tree().reload_current_scene.call_deferred()
+        "start", "resume":
+            started = true
+            ui.show()
+
+func _time() -> String:
+    return "%02d分%02d秒" % [floori(elapsed/60),int(elapsed)%60]
+
+func _notify(text: String, duration := 1.2):
+    notice = text
+    notice_left = duration
+
+func _update_goal():
+    lives.text = "体力   %d / 3" % player.health
+    var goal := ""
+    match step:
+        Step.POST:
+            ui.get_node("CourtTitle").text = "一    破桩"
+            goal = "向右靠近木桩，按攻连续出拳"
+            if player.position.x > training_dummy.position.x:
+                goal = "向左转身，击破木桩才能前进"
+        Step.TRAIL:
+            ui.get_node("CourtTitle").text = "二    集印"
+            var next := saved.find(false)
+            var direction := "向左" if next >= 0 and player.position.x > SEALS[next] + 55 else "向右"
+            goal = "%s跑跳，越过滚轮收集字印    %d / 3" % [direction, saved.count(true)]
+        Step.GUARD:
+            ui.get_node("CourtTitle").text = "三    问武"
+            goal = "向右挑战师父，点技答题破盾" if guardian.shield else "靠近出拳，红光亮起时跳过地波"
+            if player.charged:
+                goal = "靠近师父，点攻使出竹影拳"
+            if guardian.warning > 0.5 or pulse > 0:
+                goal = "跳！躲开地波"
+        Step.EXIT:
+            ui.get_node("CourtTitle").text = "试炼完成"
+            goal = "向右走进山门"
+    hint.text = notice if notice_left > 0 else goal
+
+func wheel_x(index: int) -> float:
+    return SEALS[index] + 54 * sin(clock * (1.7 + index*0.5) + index * 2)
+
+func _damage():
+    if immune > 0:
+        return
+    player.health -= 1
+    hurt += 1
+    immune = 1.5
+    _notify("损失一点体力，跳起躲避")
+    if player.health <= 0:
+        ui.hide()
+        menu.present("lost", "再试一次", "字印和已通过的试炼会保留", "看准时机，边跑边跳",
+            [["本段重试","retry"], MENU])
+
+func _on_guard_hit(dealt: int):
+    _on_streak_changed(1 if not combo_label.visible else combo_label.text.to_int()+1, 1.25)
+    _notify("击中师父    -%d" % dealt, 0.65)
+    if guardian.hp == 0:
+        step = Step.EXIT
+        pulse = -1
+        _notify("师父认可了你，去山门吧！", 1.8)
+
+func _guard_tick(delta: float):
+    if player.position.x < BOSS_X-580 or guardian.shield:
+        return
+    cooldown -= delta
+    guardian.warning = clampf(1.0-cooldown, 0, 1)
+    if cooldown <= 0:
+        pulse = BOSS_X-80
+        cooldown = 2.6
+        guardian.warning = 0
+    if pulse > 0:
+        pulse -= 420*delta
+        if absf(player.position.x-pulse) < 48 and player.position.y > 605:
+            _damage()
+        if pulse < BOSS_X-750:
+            pulse = -1
+
+func _physics_process(delta: float):
+    if not started or menu.visible:
+        return
+    clock += delta
+    elapsed += delta
+    immune = maxf(0,immune-delta)
+    notice_left = maxf(0,notice_left-delta)
+    player.sprite.modulate = Color("#ffad95") if immune > 0 and int(immune*10)%2 else Color.WHITE
+    match step:
+        Step.POST:
+            player.position.x = minf(player.position.x,1160)
+            if training_dummy.durability == 0:
+                step = Step.TRAIL
+                training_dummy.get_node("Body").set_deferred("disabled",true)
+                training_dummy.hide()
+                training_dummy.set_physics_process(false)
+                combo_label.hide()
+                _notify("破桩成功！向右收集三枚字印",1.5)
+        Step.TRAIL:
+            player.position.x = minf(player.position.x,3490)
+            for i in SEALS.size():
+                if saved[i]:
+                    continue
+                if absf(player.position.x-SEALS[i]) < 76 and player.position.y <= 572:
+                    saved[i] = true
+                    _notify("收集字印    %s    %d / 3" % ["风竹月"[i],saved.count(true)],0.8)
+                elif absf(player.position.x-wheel_x(i)) < 48 and player.position.y > 601:
+                    _damage()
+            if not saved.has(false):
+                step = Step.GUARD
+                _notify("集齐三印！点技答题，向右破盾", 1.8)
+        Step.GUARD:
+            player.position.x = minf(player.position.x,BOSS_X-72)
+            _guard_tick(delta)
+        Step.EXIT:
+            if player.position.x >= FINISH:
+                ui.hide()
+                var stars := 3 if hurt == 0 else (2 if attempts == 0 else 1)
+                menu.present("won", "竹影通关","获得 %d 枚金印    用时 %s" % [stars,_time()],
+                    "集齐风竹月    受伤 %d 次    重试 %d 次" % [hurt,attempts], [["再玩一次","replay"],MENU])
+    _update_goal()

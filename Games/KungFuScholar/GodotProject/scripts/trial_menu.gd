@@ -1,0 +1,155 @@
+extends Control
+
+signal selected(action: String)
+const CREAM := Color("#fff0c3")
+const GOLD := Color("#e6c17a")
+const INK := Color("#103c37")
+var card := Control.new()
+var headline: Label
+var chapter: Label
+var message: Label
+var detail: Label
+var buttons: Array[Button] = []
+var actions: Array
+var mode := ""
+var _press := -1
+var _finger := -1
+
+func _ready() -> void:
+    process_mode = PROCESS_MODE_ALWAYS
+    set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+    mouse_filter = MOUSE_FILTER_STOP
+    var shade := ColorRect.new()
+    shade.color = Color("#09282488")
+    add_child(shade)
+    shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+    add_child(card)
+    card.size = Vector2(894, 458)
+    card.draw.connect(_art)
+    var portrait := AnimatedSprite2D.new()
+    portrait.sprite_frames = preload("res://assets/characters/kung_fu_boy/animations.tres")
+    portrait.position = Vector2(210, 233)
+    portrait.scale = Vector2.ONE * 1.15
+    portrait.play("idle")
+    card.add_child(portrait)
+    chapter = _label(50, 38, 26, Color("#a83d24"))
+    headline = _label(92, 101, 78, INK)
+    message = _label(202, 46, 30, INK)
+    detail = _label(251, 42, 23, Color("#795532"))
+    for i in 2:
+        var button := Button.new()
+        button.focus_mode = FOCUS_NONE
+        button.add_theme_font_size_override("font_size", 31)
+        for state in ["normal", "hover", "pressed"]:
+            var box := StyleBoxFlat.new()
+            box.bg_color = (Color("#aa3820") if i == 0 else INK).lightened(0.12 if state != "normal" else 0)
+            box.border_color = GOLD
+            box.set_border_width_all(2)
+            box.set_corner_radius_all(12)
+            box.shadow_size = 5
+            box.shadow_offset.y = 3
+            box.shadow_color = Color("#41241955")
+            button.add_theme_stylebox_override(state, box)
+            button.add_theme_color_override("font_color" if state == "normal" else "font_" + state + "_color", CREAM)
+        button.position = Vector2(397 + i * 222, 320)
+        button.size = Vector2(207, 76)
+        button.pressed.connect(_select.bind(i))
+        card.add_child(button)
+        buttons.append(button)
+    hide()
+
+func _label(y: int, height: int, font_size: int, color: Color) -> Label:
+    var node := Label.new()
+    node.position = Vector2(340, y)
+    node.size = Vector2(542, height)
+    node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    node.add_theme_font_size_override("font_size", font_size)
+    node.add_theme_color_override("font_color", color)
+    card.add_child(node)
+    return node
+
+func fit(safe: Rect2) -> void:
+    var room := safe.size - Vector2(80, 72)
+    card.scale = Vector2.ONE * minf(1, minf(room.x / card.size.x, room.y / card.size.y))
+    card.position = (safe.get_center() - card.size * card.scale / 2).round()
+
+func present(state: String, title: String, text: String, extra: String, options: Array) -> void:
+    mode = state
+    _finger = -1
+    _press = -1
+    chapter.text = "第一关    竹影三试"
+    headline.text = title
+    message.text = text
+    detail.text = extra
+    actions = options
+    for i in 2:
+        buttons[i].text = options[i][0]
+    show()
+    get_tree().paused = true
+
+func _select(index: int) -> void:
+    if not visible:
+        return
+    hide()
+    get_tree().paused = false
+    mode = ""
+    selected.emit(actions[index][1])
+
+func _input(event: InputEvent) -> void:
+    if not visible:
+        if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and not get_tree().paused:
+            get_viewport().set_input_as_handled()
+            selected.emit("pause")
+        return
+    if event is InputEventKey and event.pressed and not event.echo:
+        if event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+            _select(0)
+        elif event.keycode == KEY_ESCAPE and mode == "pause":
+            _select(0)
+        elif event.keycode == KEY_2:
+            _select(1)
+        get_viewport().set_input_as_handled()
+    elif event is InputEventScreenTouch:
+        get_viewport().set_input_as_handled()
+        if event.pressed and _finger < 0:
+            for i in 2:
+                if buttons[i].get_global_rect().has_point(event.position):
+                    _press = i
+                    _finger = event.index
+        elif not event.pressed and event.index == _finger:
+            _finger = -1
+            if not event.canceled and _press >= 0 and buttons[_press].get_global_rect().has_point(event.position):
+                _select(_press)
+
+func _exit_tree() -> void:
+    if visible:
+        get_tree().paused = false
+
+func _art() -> void:
+    var surface := Rect2(0, 0, 894, 458)
+    card.draw_rect(surface.grow(8), Color("#0a2d2b"))
+    card.draw_rect(surface, Color("#ffedc7"))
+    card.draw_rect(surface.grow(-13), GOLD, false, 2.0)
+    for y in [0, 458]:
+        card.draw_rect(Rect2(-17, y-6, 928, 14), Color("#71361d"))
+        card.draw_rect(Rect2(-17, y-4, 928, 3), GOLD)
+        for x in [-25, 905]:
+            card.draw_rect(Rect2(x, y-12, 14, 26), GOLD)
+    var sun := Vector2(200, 213)
+    card.draw_circle(sun, 145, Color("#efab5c"))
+    card.draw_arc(sun, 154, 0.2, 5.9, 100, Color("#ca652c"), 3.5, true)
+    for i in 12:
+        var a := Vector2(35, 340) + Vector2(0, i*3)
+        var b := a + Vector2.from_angle(-1.54+i*0.115)*(170-i*5)
+        var blade := (b-a).orthogonal()*0.055
+        card.draw_colored_polygon(PackedVector2Array([a,a.lerp(b,0.5)+blade,b,a.lerp(b,0.5)-blade]), Color("#16564491"))
+    for i in 6:
+        var a := Vector2(351, 110)
+        var b := a + Vector2.from_angle(2.65-i*0.23)*(96-i*4)
+        var blade := (b-a).orthogonal()*0.07
+        card.draw_colored_polygon(PackedVector2Array([a,a.lerp(b,0.5)+blade,b,a.lerp(b,0.5)-blade]), Color("#1c5b46b0"))
+    for i in 6:
+        card.draw_line(Vector2(82+i*14,398+i*2), Vector2(335-i*10,394+i*2), Color("#58322240"), 5.0, true)
+    for side in [-1, 1]:
+        card.draw_line(Vector2(611+side*128,69),Vector2(611+side*203,69),GOLD,2)

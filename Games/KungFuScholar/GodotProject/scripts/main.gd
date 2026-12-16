@@ -4,11 +4,12 @@ extends Node2D
 @onready var shadow: Sprite2D = $Shadow
 @onready var training_dummy := $TrainingDummy
 @onready var floor_y := shadow.position.y
+var court_width := 3200
 var ui: Control
 var combo_label: Label
 var combo_tween: Tween
 var charge_label: Label
-var scroll := preload("res://scripts/poetry_scroll.gd").new()
+@onready var scroll := preload("res://scripts/poetry_scroll.gd").new()
 var _safe_pixels := Rect2i()
 
 func _ready() -> void:
@@ -50,11 +51,11 @@ func _apply_layout(view: Vector2, safe: Rect2) -> void:
 	var margin := ceili(maxf(inset, (width - 1280.0) * 0.5))
 	camera.zoom = Vector2.ONE * zoom_factor
 	camera.limit_left = -margin
-	camera.limit_right = 3200 + margin
+	camera.limit_right = court_width + margin
 	camera.limit_top = 140
 	camera.limit_bottom = 860
 	camera.reset_smoothing()
-	$BambooCourt.fit_view(width, margin)
+	$BambooCourt.fit_view(width, margin, court_width)
 
 func _process(_delta: float) -> void:
 	# iOS may report its insets after the first layout or when resuming.
@@ -83,6 +84,10 @@ func _create_touch_hud() -> void:
 	ui.add_child(plaque)
 	var title := _label(ui, "竹林练功场", Rect2(84, 24, 162, 56), 31)
 	title.name = "CourtTitle"
+	if court_width == 3200:
+		title.mouse_filter = Control.MOUSE_FILTER_STOP
+		title.gui_input.connect(_leave_practice)
+		title.text = "练功场  返回"
 	var seal := _label(ui, "武", Rect2(40, 34, 36, 36), 26)
 	seal.name = "Seal"
 	seal.add_theme_stylebox_override("normal", _style(Color("#b73521"), 5))
@@ -107,6 +112,10 @@ func _create_touch_hud() -> void:
 	_add_action_button(ui, "跳", "jump", Vector2(-154, -104), 96)
 	_add_action_button(ui, "攻", "attack", Vector2(-272, -72), 92)
 	_add_action_button(ui, "技", "skill", Vector2(-60, -60), 76)
+
+func _leave_practice(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		get_tree().change_scene_to_file.call_deferred("res://scenes/main/adventure.tscn")
 
 func _open_scroll() -> void:
 	# Hiding TouchScreenButtons releases any fingers held over the court.

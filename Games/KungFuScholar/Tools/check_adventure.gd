@@ -1,0 +1,105 @@
+extends "check_player.gd"
+
+var game
+
+func press(code: Key) -> void:
+    key(code, true)
+    await tick(3)
+    key(code, false)
+    await tick(2)
+
+func option(button: Button) -> void:
+    for down in [true,false]:
+        var e := InputEventScreenTouch.new()
+        e.index = 3
+        e.position = button.get_global_rect().get_center()
+        e.pressed = down
+        root.push_input(e,true)
+        await tick(3)
+
+func walk(x: float) -> void:
+    touch(0,"move_right",true)
+    for i in 500:
+        if player.position.x >= x or paused:
+            break
+        await tick(1)
+    touch(0,"move_right",false)
+    await tick(3)
+
+func punch() -> void:
+    touch(1,"attack",true)
+    await tick(3)
+    touch(1,"attack",false)
+    await tick(31)
+
+func run() -> void:
+    change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+    await scene_changed
+    game = current_scene
+    player = game.player
+    await tick(4)
+    check(game.menu.mode == "start" and paused,"Start menu")
+    await option(game.menu.buttons[0])
+    await tick(10)
+    check(not paused and game.started,"Start")
+    await press(KEY_ESCAPE)
+    var elapsed: float = game.elapsed
+    await tick(70)
+    check(paused and game.menu.mode == "pause" and game.elapsed == elapsed,"Pause freezes timer")
+    await option(game.menu.buttons[0])
+    await walk(872)
+    for i in 5:
+        await punch()
+    check(game.step == game.Step.TRAIL and not game.training_dummy.visible,"Broken post")
+    await walk(3480)
+    await tick(10)
+    print("Lost: ",player.position," hp=",player.health," state=",game.menu.mode)
+    check(paused and game.menu.mode == "lost","Failure")
+    await option(game.menu.buttons[0])
+    check(not paused and player.health==3 and game.attempts==1,"Checkpoint retry")
+    for x in game.SEALS:
+        await walk(x-155)
+        touch(0,"move_right",true)
+        touch(1,"jump",true)
+        await tick(4)
+        touch(1,"jump",false)
+        await tick(52)
+        touch(0,"move_right",false)
+        await tick(5)
+    print("Collected: ",game.saved," hp=",player.health)
+    check(game.step == game.Step.GUARD and game.saved.count(true) == 3,"All seals")
+    await walk(4271)
+    await punch()
+    check(game.guardian.shield and game.guardian.hp == 90,"Shield blocks jab")
+    await press(KEY_K)
+    for button in game.scroll.choices:
+        if button.text.ends_with("更上一层楼"):
+            await option(button)
+            break
+    await tick(80)
+    await punch()
+    check(not game.guardian.shield and game.guardian.hp == 60,"Poem breaks shield")
+    await tick(85)
+    check(game.guardian.warning > 0.2,"Warning")
+    await press(KEY_SPACE)
+    await tick(58)
+    check(player.health==3,"Dodged ground wave")
+    for i in 6:
+        await punch()
+    print("Guardian: ",game.guardian.hp," hp=",player.health)
+    check(game.step == game.Step.EXIT,"Guardian defeated")
+    await walk(game.FINISH+5)
+    check(paused and game.menu.mode == "won","Completion")
+    await option(game.menu.buttons[0])
+    await tick(16)
+    game = current_scene
+    check(game.started and not paused and game.step == game.Step.POST and game.player.health == 3 and not game.saved.has(true),"Fresh replay")
+    await press(KEY_ESCAPE)
+    await option(game.menu.buttons[1])
+    await tick(6)
+    check(current_scene.menu.mode == "start","Home")
+    await option(current_scene.menu.buttons[1])
+    await tick(10)
+    check(not paused and current_scene.scene_file_path.ends_with("/main.tscn"),"Practice")
+    print("Adventure checks: ", "FAILED" if failed else "PASS")
+    quit(1 if failed else 0)

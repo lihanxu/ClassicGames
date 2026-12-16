@@ -11,7 +11,7 @@ const CASES := [
 ]
 
 func run() -> void:
-    change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+    change_scene_to_file("res://scenes/main/main.tscn")
     await scene_changed
     player = current_scene.get_node("Player")
     for c in CASES:

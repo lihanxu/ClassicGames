@@ -162,7 +162,7 @@ def deploy(a, app, bundle, run, results, notes):
             return
         container = Path(xcrun("simctl", "get_app_container", target, bundle, "data"))
         folder = container / "Documents" / run
-        deadline = time.monotonic() + 240
+        deadline = time.monotonic() + 450
         while time.monotonic() < deadline and not finished(folder / "report.txt"):
             time.sleep(1)
         shutil.copytree(folder, results)

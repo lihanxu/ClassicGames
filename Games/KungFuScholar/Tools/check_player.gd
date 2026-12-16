@@ -50,7 +50,7 @@ func check_hud() -> void:
             for ch in control.text:
                 check(font.has_char(ch.unicode_at(0)), "Missing glyph " + ch)
             captions.append(control.text)
-    for text in ["竹林练功场", "跳", "攻", "技"]:
+    for text in ["练功场  返回", "跳", "攻", "技"]:
         check(text in captions, "Missing HUD text " + text)
     var title: Label = controls.get_node("CourtTitle")
     var seal: Label = controls.get_node("Seal")
@@ -96,7 +96,7 @@ func check_court() -> void:
         check(floor_rect.position.x <= 0 and floor_rect.end.x >= view.x and floor_rect.end.y >= view.y, "Terrace fills the view")
 
 func run() -> void:
-    change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+    change_scene_to_file("res://scenes/main/main.tscn")
     await scene_changed
     player = current_scene.get_node("Player")
     sprite = player.get_node("AnimatedSprite2D")

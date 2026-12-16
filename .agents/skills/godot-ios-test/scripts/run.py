@@ -19,10 +19,13 @@ GODOT = os.environ.get("GODOT", "/Applications/Godot.app/Contents/MacOS/Godot")
 ROOT = Path.cwd()
 if (ROOT / "Games/KungFuScholar/GodotProject/project.godot").is_file():
     ROOT = ROOT / "Games/KungFuScholar"
-CHECKS = ("player", "training", "fullscreen", "skill")
-SHOTS = {"skill": ["poem", "correct", "ready", "power"],
+CHECKS = ("player", "training", "fullscreen", "skill", "adventure")
+SHOTS = {"trial": ["title", "lesson", "lost", "seals", "guardian", "warning", "gate", "victory"],
+         "skill": ["poem", "correct", "ready", "power"],
          "training": ["combo", "jump", "reverse", "edge_left", "edge_right"]}
-REQUIRED = {"skill": ["Complete poem", "Charge ready", "Hit 1 to 20", "Charge spent"],
+REQUIRED = {"trial": ["Entry", "Post cleared", "Failure screen", "Retry", "Three seals", "Shield blocked",
+                      "Shield down", "Guardian defeated", "Trial won", "Fresh replay"],
+            "skill": ["Complete poem", "Charge ready", "Hit 1 to 20", "Charge spent"],
             "training": ["Hit 5 to 0", "Round reset", "Two-finger jump", "Cleared post",
                          "Facing left", "Hit 1 to 40", "Wall left", "Wall right"]}
 
@@ -32,7 +35,7 @@ def arguments():
     p.add_argument("mode", nargs="?", default="headless",
                    choices=["headless", "window", "simulator", "device", "targets"])
     p.add_argument("--target", help="从 targets 获取的确切 UDID")
-    p.add_argument("--suite", choices=["skill", "training", "all"], default="all")
+    p.add_argument("--suite", choices=["skill", "training", "trial", "all"], default="all")
     p.add_argument("--size", help="桌面窗口宽x高，例如 1280x720")
     p.add_argument("--confirmed", action="store_true", help="仅在本次显性操作获用户确认后使用")
     p.add_argument("--compat-48", action="store_true", help="允许已知模板的临时 ARM64 模拟器兼容构建")
@@ -75,7 +78,7 @@ def validate(folder, run, suite, rendered):
     scenes = 0
     for case, shots in SHOTS.items():
         if suite in (case, "all"):
-            scenes += 1
+            scenes += int(case != 'trial')
             pictures.extend(shots)
             for marker in REQUIRED[case]:
                 if "PASS " + marker not in log:

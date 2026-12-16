@@ -190,11 +190,123 @@ func training():
         await tick(30)
         await shot("edge_" + side)
 
+func button_tap(button: Button):
+    touch(3, button, true)
+    await tick(3)
+    touch(3, button, false)
+    await tick(5)
+
+func walk_to(x: float):
+    finger(0, "move_right", true)
+    for i in 500:
+        if player.position.x >= x or get_tree().paused:
+            break
+        await tick(1)
+    finger(0, "move_right", false)
+    await tick(4)
+
+func jab():
+    finger(1, "attack", true)
+    await tick(3)
+    finger(1, "attack", false)
+    for i in 60:
+        if player.sprite.animation != &"attack":
+            break
+        await tick(1)
+    await tick(3)
+
+func trial():
+    scene = get_tree().current_scene
+    player = scene.player
+    post = scene.training_dummy
+    check(scene.menu.mode == "start", "Entry")
+    if rendered:
+        var board: Rect2 = get_viewport().get_stretch_transform() * scene.menu.card.get_global_rect().grow(26)
+        check(safe_area().encloses(board), "Menu safety")
+    await shot("title")
+    await button_tap(scene.menu.buttons[0])
+    await tick(30)
+    if rendered:
+        layout()
+    await approach()
+    await shot("lesson")
+    for i in 5:
+        await jab()
+    check(scene.step == scene.Step.TRAIL, "Post cleared")
+    await walk_to(3480)
+    check(scene.menu.mode == "lost", "Failure screen")
+    await shot("lost")
+    if scene.menu.mode != "lost":
+        return
+    await button_tap(scene.menu.buttons[0])
+    check(scene.attempts == 1 and player.health == 3, "Retry")
+    for x in scene.SEALS:
+        await walk_to(x - 155)
+        finger(0, "move_right", true)
+        finger(1, "jump", true)
+        await tick(4)
+        finger(1, "jump", false)
+        await tick(21)
+        if x == scene.SEALS[0]:
+            await shot("seals")
+        await tick(30)
+        finger(0, "move_right", false)
+        await tick(6)
+    check(scene.saved.count(true) == 3, "Three seals")
+    await walk_to(scene.BOSS_X - 80)
+    await jab()
+    check(scene.guardian.shield and scene.guardian.hp == 90, "Shield blocked")
+    await shot("guardian")
+    finger(1,"skill",true)
+    await tick(4)
+    finger(1,"skill",false)
+    await tick(5)
+    var scroll = scene.scroll
+    for choice in scroll.choices:
+        if choice.text.ends_with(scroll.VERSES[scroll.verse][3]):
+            await button_tap(choice)
+            break
+    await tick(95)
+    await jab()
+    check(not scene.guardian.shield and scene.guardian.hp == 60, "Shield down")
+    for i in 140:
+        if scene.guardian.warning >= 0.56:
+            break
+        await tick(1)
+    await shot("warning")
+    finger(1,"jump",true)
+    await tick(4)
+    finger(1,"jump",false)
+    await tick(54)
+    for i in 6:
+        await jab()
+    check(scene.guardian.hp == 0, "Guardian defeated")
+    await walk_to(scene.FINISH - 325)
+    await shot("gate")
+    await walk_to(scene.FINISH + 5)
+    check(scene.menu.mode == "won", "Trial won")
+    await shot("victory")
+    if scene.menu.mode == "won":
+        await button_tap(scene.menu.buttons[0])
+        await tick(25)
+        var fresh = get_tree().current_scene
+        check(fresh.started and fresh.player.health == 3 and not fresh.saved.has(true)
+            and fresh.step == fresh.Step.POST and not get_tree().paused, "Fresh replay")
+
+func practice():
+    get_tree().paused = false
+    get_tree().change_scene_to_file("res://scenes/main/main.tscn")
+    await get_tree().scene_changed
+    scene = null
+    await reset_court()
+
 func run():
     await tick(30)
     record("RUN %s %s" % [RUN, SUITE])
     record("Godot %s | %s %s | %s | %s" % [Engine.get_version_info().string, OS.get_name(), OS.get_version(), OS.get_model_name(), RenderingServer.get_video_adapter_name()])
-    await reset_court()
+    if SUITE in ["trial", "all"]:
+        await trial()
+    await practice()
     if rendered:
         layout()
     if SUITE in ["skill", "all"]:

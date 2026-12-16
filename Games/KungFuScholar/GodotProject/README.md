@@ -1,6 +1,6 @@
-# 《功夫学家》Godot 起步工程
+# 《功夫学家》竹影三试
 
-这是一个 Godot 4.x 的最小可运行原型骨架，目标为横屏 2D 移动端。
+Godot 4.8 横屏 2D 试玩版，包含完整的第一关与自由练功场。
 
 ## 当前包含
 - 主场景和玩家场景
@@ -14,8 +14,16 @@
 
 ## 打开项目
 1. 用 Godot 4.8 导入本目录中的 `project.godot`。
-2. 按 F5 进入练功场。在 `scenes/player/player.tscn` 中按 F6 可单独预览待机动画。根目录的 `player.tscn` 引用同一个场景。
+2. 按 F5 进入首页。选「开始闯关」或「自由练功」。在 `scenes/player/player.tscn` 中按 F6 可单独预览待机动画。根目录的 `player.tscn` 引用同一个场景。
 3. A/D 或左右键移动，空格或上键跳跃，J 出拳，K 打开诗诀卷轴。可以同时按屏幕上的方向和跳跃按钮。
+
+## 第一关 · 竹影三试
+
+1. 向右靠近木桩，连按五次「攻」。也可用诗诀加快破桩。
+2. 在每枚字印前起跳，保持向右跑。跳过滚轮时收集「风」「竹」「月」。漏掉的字印可以回头补。
+3. 点「技」补全诗句，靠近熊猫师父按「攻」击破灵盾。红色预警快满时起跳，落地继续出拳。战胜师父后向右走进山门。
+
+按 Esc 或点「暂停」休息。体力耗尽可以从本段重试。通关后可以再来一局。自由练功场左上角可返回首页。
 
 ## 竹林练功场
 `scenes/main/main.tscn` 管理玩家、地面和边界，引用 `scenes/levels/bamboo_court.tscn`。练功场宽 3200 像素，地面碰撞线在 y = 660。镜头只跟随水平移动。山谷和两层竹林以不同速度滚动，石台与旗帜固定在场地中。竹叶由 `scripts/bamboo_leaves.gd` 绘制。场景内的旗帜为装饰。
@@ -58,6 +66,7 @@
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path GodotProject --fixed-fps 60 --script ../Tools/check_training.gd
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path GodotProject --fixed-fps 60 --script ../Tools/check_fullscreen.gd
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path GodotProject --fixed-fps 60 --script ../Tools/check_skill.gd
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path GodotProject --fixed-fps 60 --script ../Tools/check_adventure.gd
 ```
 
 ## iOS 导出准备
