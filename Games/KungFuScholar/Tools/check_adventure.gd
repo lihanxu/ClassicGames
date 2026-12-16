@@ -42,11 +42,15 @@ func run() -> void:
     await option(game.menu.buttons[0])
     await tick(10)
     check(not paused and game.started,"Start")
-    await press(KEY_ESCAPE)
+    check(not game.sound_button.get_global_rect().intersects(game.pause_button.get_global_rect()),"HUD button spacing")
+    await option(game.sound_button)
+    check(game.effects.muted, "Mute")
+    await option(game.pause_button)
     var elapsed: float = game.elapsed
     await tick(70)
     check(paused and game.menu.mode == "pause" and game.elapsed == elapsed,"Pause freezes timer")
-    await option(game.menu.buttons[0])
+    if game.menu.visible:
+        await option(game.menu.buttons[0])
     await walk(872)
     for i in 5:
         await punch()
@@ -90,6 +94,7 @@ func run() -> void:
     check(game.step == game.Step.EXIT,"Guardian defeated")
     await walk(game.FINISH+5)
     check(paused and game.menu.mode == "won","Completion")
+    check(game.menu.medals == 1 and get_meta("trial_best",0)>0,"Results")
     await option(game.menu.buttons[0])
     await tick(16)
     game = current_scene

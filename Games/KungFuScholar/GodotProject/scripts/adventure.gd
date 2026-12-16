@@ -9,6 +9,10 @@ const MENU := ["回到首页", "home"]
 var menu := preload("res://scripts/trial_menu.gd").new()
 var guardian := preload("res://scripts/guardian.gd").new()
 var path := preload("res://scripts/trial_path.gd").new()
+var effects := preload("res://scripts/trial_audio.gd").new()
+var sound_button: Button
+var guard_combo := 0
+var combo_left := 0.0
 var step := Step.POST
 var clock := 0.0
 var elapsed := 0.0
@@ -40,10 +44,24 @@ func _ready():
             grove.flip_h = x in [3290, 4620]
             layer.add_child(grove)
     court.get_node("EastBanner").position.x = 3740
+    var wind := court.get_node("Wind").duplicate() as Node2D
+    wind.position.x = 3200
+    court.add_child(wind)
     super()
+    add_child(effects)
+    player.sprite.animation_changed.connect(func():
+        if player.sprite.animation == &"jump":
+            effects.play("jump"))
+    player.charge_changed.connect(func(ready):
+        if ready:
+            effects.play("charge"))
+    training_dummy.streak_changed.connect(func(count, _duration):
+        if count > 0:
+            effects.play("hit"))
     path.level = self
     add_child(path)
     add_child(guardian)
+    player.z_index = 1
     guardian.position = Vector2(BOSS_X,660)
     guardian.struck.connect(_on_guard_hit)
     guardian.blocked.connect(func(): _notify("灵盾挡住了！点技答题，再出拳"))
@@ -81,12 +99,23 @@ func _build_status():
     ui.add_child(pause_button)
     pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT, true)
     pause_button.pressed.connect(_action.bind("pause"))
+    sound_button = pause_button.duplicate(0) as Button
+    sound_button.text = "静音" if effects.muted else "音效"
+    ui.add_child(sound_button)
+    sound_button.position = pause_button.position - Vector2(137,0)
+    sound_button.pressed.connect(func():
+        effects.toggle()
+        sound_button.text = "静音" if effects.muted else "音效")
     combo_label.position.y = 105
     _update_goal()
 
 func _home():
     ui.hide()
-    menu.present("start","功夫学家","破木桩    集字印    战师父","向右出发，答对诗句可使出竹影拳",
+    var best := int(get_tree().get_meta("trial_best", 0))
+    var line := "向右出发，答对诗句可使出竹影拳"
+    if best > 0:
+        line = "本次最快   %02d分%02d秒    试试无伤通关" % [floori(best/60.0), best%60]
+    menu.present("start","功夫学家","破木桩    集字印    战师父",line,
         [["开始闯关","start"],["自由练功","practice"]])
 
 func _action(action: String):
@@ -110,6 +139,8 @@ func _action(action: String):
             _show_charge(false)
             player.get_node("Camera2D").reset_smoothing()
             guardian.reset()
+            combo_left = 0
+            combo_label.hide()
             pulse = -1
             cooldown = 2.5
             immune = 1.0
@@ -121,6 +152,8 @@ func _action(action: String):
         "start", "resume":
             started = true
             ui.show()
+            if action == "start":
+                effects.play("seal")
 
 func _time() -> String:
     return "%02d分%02d秒" % [floori(elapsed/60),int(elapsed)%60]
@@ -148,12 +181,16 @@ func _update_goal():
             goal = "向右挑战师父，点技答题破盾" if guardian.shield else "靠近出拳，红光亮起时跳过地波"
             if player.charged:
                 goal = "靠近师父，点攻使出竹影拳"
-            if guardian.warning > 0.5 or pulse > 0:
-                goal = "跳！躲开地波"
         Step.EXIT:
             ui.get_node("CourtTitle").text = "试炼完成"
             goal = "向右走进山门"
     hint.text = notice if notice_left > 0 else goal
+    var danger := step == Step.GUARD and (guardian.warning > 0.45 or (pulse > 0 and pulse > player.position.x-60))
+    if danger:
+        hint.text = "快跳！躲开地波"
+    if hint.get_meta("danger", false) != danger:
+        hint.set_meta("danger", danger)
+        hint.add_theme_stylebox_override("normal", _style(Color("#ad3018") if danger else Color("#113933ed"),19,2))
 
 func wheel_x(index: int) -> float:
     return SEALS[index] + 54 * sin(clock * (1.7 + index*0.5) + index * 2)
@@ -163,29 +200,41 @@ func _damage():
         return
     player.health -= 1
     hurt += 1
+    effects.play("hurt")
+    path.burst(player.position + Vector2(0,-65), Color("#ff6644"))
     immune = 1.5
     _notify("损失一点体力，跳起躲避")
     if player.health <= 0:
         ui.hide()
-        menu.present("lost", "再试一次", "字印和已通过的试炼会保留", "看准时机，边跑边跳",
+        var tip := "红色预警出现后，起跳避开地波" if step == Step.GUARD else "在滚轮前起跳，按住方向键越过它"
+        menu.present("lost", "再试一次", "字印和已通过的试炼会保留", tip,
             [["本段重试","retry"], MENU])
 
 func _on_guard_hit(dealt: int):
-    _on_streak_changed(1 if not combo_label.visible else combo_label.text.to_int()+1, 1.25)
+    guard_combo = guard_combo + 1 if combo_left > 0 else 1
+    combo_left = 1.25
+    _on_streak_changed(guard_combo, combo_left)
+    effects.play("hit")
+    path.burst(guardian.position + Vector2(-48,-68),Color("#ffe682"))
     _notify("击中师父    -%d" % dealt, 0.65)
     if guardian.hp == 0:
         step = Step.EXIT
         pulse = -1
+        effects.play("charge")
         _notify("师父认可了你，去山门吧！", 1.8)
 
 func _guard_tick(delta: float):
-    if player.position.x < BOSS_X-580 or guardian.shield:
+    if guardian.shield:
         return
-    cooldown -= delta
+    if player.position.x >= BOSS_X - 580 or cooldown < 1:
+        if cooldown > 0.8 and cooldown - delta <= 0.8:
+            effects.play("warning")
+        cooldown -= delta
     guardian.warning = clampf(1.0-cooldown, 0, 1)
     if cooldown <= 0:
         pulse = BOSS_X-80
         cooldown = 2.6
+        effects.play("wave")
         guardian.warning = 0
     if pulse > 0:
         pulse -= 420*delta
@@ -199,6 +248,7 @@ func _physics_process(delta: float):
         return
     clock += delta
     elapsed += delta
+    combo_left = maxf(0,combo_left-delta)
     immune = maxf(0,immune-delta)
     notice_left = maxf(0,notice_left-delta)
     player.sprite.modulate = Color("#ffad95") if immune > 0 and int(immune*10)%2 else Color.WHITE
@@ -210,6 +260,8 @@ func _physics_process(delta: float):
                 training_dummy.get_node("Body").set_deferred("disabled",true)
                 training_dummy.hide()
                 training_dummy.set_physics_process(false)
+                path.burst(training_dummy.position + Vector2(0,-62),Color("#ffdb68"))
+                effects.play("seal")
                 combo_label.hide()
                 _notify("破桩成功！向右收集三枚字印",1.5)
         Step.TRAIL:
@@ -219,6 +271,8 @@ func _physics_process(delta: float):
                     continue
                 if absf(player.position.x-SEALS[i]) < 76 and player.position.y <= 572:
                     saved[i] = true
+                    effects.play("seal")
+                    path.burst(Vector2(SEALS[i],447),Color("#ffe682"))
                     _notify("收集字印    %s    %d / 3" % ["风竹月"[i],saved.count(true)],0.8)
                 elif absf(player.position.x-wheel_x(i)) < 48 and player.position.y > 601:
                     _damage()
@@ -232,6 +286,11 @@ func _physics_process(delta: float):
             if player.position.x >= FINISH:
                 ui.hide()
                 var stars := 3 if hurt == 0 else (2 if attempts == 0 else 1)
+                var best := int(get_tree().get_meta("trial_best", 0))
+                if best == 0 or int(elapsed) < best:
+                    get_tree().set_meta("trial_best", int(elapsed))
+                effects.play("clear")
+                menu.medals = stars
                 menu.present("won", "竹影通关","获得 %d 枚金印    用时 %s" % [stars,_time()],
                     "集齐风竹月    受伤 %d 次    重试 %d 次" % [hurt,attempts], [["再玩一次","replay"],MENU])
     _update_goal()

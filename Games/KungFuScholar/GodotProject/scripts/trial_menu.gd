@@ -5,6 +5,7 @@ const CREAM := Color("#fff0c3")
 const GOLD := Color("#e6c17a")
 const INK := Color("#103c37")
 var card := Control.new()
+var portrait := AnimatedSprite2D.new()
 var headline: Label
 var chapter: Label
 var message: Label
@@ -12,6 +13,7 @@ var detail: Label
 var buttons: Array[Button] = []
 var actions: Array
 var mode := ""
+var medals := 0
 var _press := -1
 var _finger := -1
 
@@ -26,10 +28,7 @@ func _ready() -> void:
     add_child(card)
     card.size = Vector2(894, 458)
     card.draw.connect(_art)
-    var portrait := AnimatedSprite2D.new()
     portrait.sprite_frames = preload("res://assets/characters/kung_fu_boy/animations.tres")
-    portrait.position = Vector2(210, 233)
-    portrait.scale = Vector2.ONE * 1.15
     portrait.play("idle")
     card.add_child(portrait)
     chapter = _label(50, 38, 26, Color("#a83d24"))
@@ -76,6 +75,9 @@ func fit(safe: Rect2) -> void:
 
 func present(state: String, title: String, text: String, extra: String, options: Array) -> void:
     mode = state
+    portrait.position = Vector2(210, 199 if state == "won" else 233)
+    portrait.scale = Vector2.ONE * (0.96 if state == "won" else 1.15)
+    card.queue_redraw()
     _finger = -1
     _press = -1
     chapter.text = "第一关    竹影三试"
@@ -149,7 +151,20 @@ func _art() -> void:
         var b := a + Vector2.from_angle(2.65-i*0.23)*(96-i*4)
         var blade := (b-a).orthogonal()*0.07
         card.draw_colored_polygon(PackedVector2Array([a,a.lerp(b,0.5)+blade,b,a.lerp(b,0.5)-blade]), Color("#1c5b46b0"))
+    var shadow_y := 337 if mode == "won" else 398
     for i in 6:
-        card.draw_line(Vector2(82+i*14,398+i*2), Vector2(335-i*10,394+i*2), Color("#58322240"), 5.0, true)
+        card.draw_line(Vector2(82+i*14,shadow_y+i*2), Vector2(335-i*10,shadow_y-4+i*2), Color("#58322240"), 5.0, true)
     for side in [-1, 1]:
         card.draw_line(Vector2(611+side*128,69),Vector2(611+side*203,69),GOLD,2)
+    if mode == "won":
+        for i in 3:
+            var pos := Vector2(132+78*i, 405)
+            var color := Color("#b03921") if i < medals else Color("#796f5c")
+            card.draw_circle(pos, 33, INK)
+            card.draw_circle(pos, 30, GOLD)
+            card.draw_circle(pos, 26, color)
+            if i < medals:
+                var points := PackedVector2Array()
+                for j in 10:
+                    points.append(pos + Vector2.from_angle(-PI/2+j*PI/5)*(21 if j%2==0 else 11))
+                card.draw_colored_polygon(points, CREAM)

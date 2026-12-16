@@ -16,7 +16,7 @@ description: "用于《功夫学家》Godot 工程的回归测试、桌面窗口
 - `python3 "$RUN" targets` 只读列举目标。按本次请求核对名称、系统、连接状态，传入确切 UDID。多个同名设备且无法从上下文确定时先问。不要在回复里暴露完整 UDID。
 - 后台模拟器用 `python3 "$RUN" simulator --target "$SIM"`。独立标识 `com.kungfuscholar.game.simtest`。仅在 Simulator 应用未运行且选中设备已关机时可静默运行，结束后关闭由脚本启动的模拟器。若状态不符，不抢占用户使用中的设备。
 - 本机 Godot 4.8 模板若缺 ARM64 模拟器库，可在模拟器命令中加 `--compat-48`。只对已核对散列的临时调试库副本调整平台标记，补两个 Metal 常量。说明使用了兼容构建，保留原模板。其他版本优先使用原生匹配的模板。
-- 仅检查 iOS 构建时加 `--build-only`，可不传目标。不会安装，临时构建产物随任务释放。
+- 仅检查 iOS 构建时加 `--build-only`，可不传目标。不会安装，临时构建产物随任务释放。要保留无自动操作的模拟器包可用 `simulator --play --build-only --save-app`，按模板需要加 `--compat-48`。ZIP 保存在报告目录，不含真机签名。
 - 自动场景默认 `--suite all`。用 `--suite trial` 从首页自动验证失败重试、破盾、通关与重玩，用 `--suite skill` 测补句、蓄力、命中，用 `--suite training` 测五连击、跳跃、反打与场地两端。该选项不缩减五组前置检查。
 
 ## 前台与真机

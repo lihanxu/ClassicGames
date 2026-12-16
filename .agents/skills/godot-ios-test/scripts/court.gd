@@ -228,6 +228,11 @@ func trial():
     await tick(30)
     if rendered:
         layout()
+    await button_tap(scene.pause_button)
+    check(get_tree().paused and scene.menu.mode == "pause", "Paused")
+    if scene.menu.mode == "pause":
+        await button_tap(scene.menu.buttons[0])
+    check(not get_tree().paused, "Resumed")
     await approach()
     await shot("lesson")
     for i in 5:
@@ -278,6 +283,7 @@ func trial():
     await tick(4)
     finger(1,"jump",false)
     await tick(54)
+    check(player.health == 3, "Dodged wave")
     for i in 6:
         await jab()
     check(scene.guardian.hp == 0, "Guardian defeated")

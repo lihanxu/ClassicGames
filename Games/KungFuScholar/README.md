@@ -1,9 +1,41 @@
-# 功夫学家
+# 功夫学家 · 竹影三试
 
-Godot 4.8 独立横屏游戏。用 Godot 导入 [project.godot](GodotProject/project.godot)，按 F5 运行。已有的 HTML5 游戏与 Swift 合集保持原入口。
+一个独立的 Godot 4.8 横屏动作闯关游戏。第一关中，功夫小子要收齐风、竹、月三枚字印，用古诗破开熊猫师父的灵盾，从山门出师。
 
-- [玩法与工程说明](GodotProject/README.md)
-- [竹影三试实现计划](Documents/GDD/bamboo-trial.md)
-- [测试 Skill](../../.agents/skills/godot-ios-test/SKILL.md)
+![竹影三试](Documents/GDD/screens/title.jpg)
 
-从 ClassicGames 根目录运行 `python3 .agents/skills/godot-ios-test/scripts/run.py headless`。iOS 模拟器需安装与编辑器匹配的导出模板和 Xcode。真机签名由本机环境变量 KFS_TEAM_ID 提供。请勿提交构建包、测试目录与个人签名配置。
+## 开始试玩
+
+- **Mac** 安装 Godot 4.8 后，双击 [Play.command](Play.command)。也可以在本目录运行 `zsh Play.command`。
+- **Godot 编辑器** 导入 [project.godot](GodotProject/project.godot)，按 F5。选择「开始闯关」进入第一关，或「自由练功」练习动作。
+- **iPhone 模拟器** 在 Xcode 安装对应的 iOS 运行时。将匹配架构的模拟器体验包解压后，把 `KungFuScholar.app` 拖到已启动的模拟器中并点开。模拟器包不能安装到真机。
+
+| 动作 | 键盘 | 横屏触控 |
+|---|---|---|
+| 左右移动 | A、D 或方向键 | 按住左下方向按钮 |
+| 跑跳 | 移动时按空格 | 保持方向，用另一指点「跳」 |
+| 出拳 | J | 点「攻」，连续点击可连击 |
+| 竹影拳 | K，数字键 1 至 3 选答案 | 点「技」答题，靠近后点「拳」 |
+| 暂停、继续 | Esc | 点右上角「暂停」 |
+| 音效 | 点击音效按钮 | 点右上角「音效」切换 |
+
+## 第一关攻略
+
+1. **破桩**　向右贴近木桩。普通拳每次扣 10 点，打空不计。想更快可以先答一道诗题。
+2. **集印**　靠近滚轮前起跳，在空中穿过字印。漏掉可以回头补。受伤后有短暂保护，体力耗尽可从本段继续。
+3. **问武**　师父有灵盾。补对诗句后靠近出拳破盾，看到红色预警时跳过地波，落地再打。战胜师父后继续向右走进山门。
+
+无伤通关得三枚金印，受伤但未重试得两枚，重试后通关得一枚。最快时间保留到退出游戏。答题和暂停期间不计时。首页和结算可点按钮，也可用 Enter 选择首项、数字键 2 选择第二项。
+
+![越过滚轮](Documents/GDD/screens/seals.jpg)
+![师父发出预警](Documents/GDD/screens/warning.jpg)
+![山门](Documents/GDD/screens/gate.jpg)
+![通关](Documents/GDD/screens/victory.jpg)
+
+## 工程
+
+- [运行、素材与测试说明](GodotProject/README.md)
+- [关卡计划和验收](Documents/GDD/bamboo-trial.md)
+- [验证记录](Documents/GDD/verification.md)
+
+ClassicGames 仓库里的 Swift 合集与 HTML5 版保持原入口。独立 Godot 工程位于 `Games/KungFuScholar`。在仓库根目录查看 `.agents/skills/godot-ios-test/SKILL.md`，执行 `python3 .agents/skills/godot-ios-test/scripts/run.py headless` 即可无窗口验证。iOS 需要与 Godot 版本匹配的模板和 Xcode。真机签名从本机 `KFS_TEAM_ID` 读取，避免提交签名、设备日志和构建产物。

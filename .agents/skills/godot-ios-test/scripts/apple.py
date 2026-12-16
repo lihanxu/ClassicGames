@@ -168,7 +168,9 @@ def deploy(a, app, bundle, run, results, notes):
         shutil.copytree(folder, results)
     finally:
         if not (launched and a.play):
-            if launched:
-                subprocess.run(["xcrun", "simctl", "terminate", target, bundle], timeout=25)
-            if boot:
-                xcrun("simctl", "shutdown", target)
+            try:
+                if launched:
+                    subprocess.run(["xcrun", "simctl", "terminate", target, bundle], timeout=25)
+            finally:
+                if boot:
+                    xcrun("simctl", "shutdown", target)

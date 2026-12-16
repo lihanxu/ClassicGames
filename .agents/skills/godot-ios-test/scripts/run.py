@@ -40,9 +40,12 @@ def arguments():
     p.add_argument("--confirmed", action="store_true", help="仅在本次显性操作获用户确认后使用")
     p.add_argument("--compat-48", action="store_true", help="允许已知模板的临时 ARM64 模拟器兼容构建")
     p.add_argument("--build-only", action="store_true", help="只验证 iOS 编译，不安装，结束后释放副本")
+    p.add_argument("--save-app", action="store_true", help="保留无自动操作的模拟器体验包 ZIP")
     p.add_argument("--play", action="store_true", help="直接体验，不注入自动操作，不截图")
     a = p.parse_args()
     ios = a.mode in ("device", "simulator")
+    if a.save_app and not (a.mode == "simulator" and a.build_only and a.play):
+        p.error("--save-app 仅用于 simulator --build-only --play")
     if a.size and (a.mode != "window" or not re.fullmatch(r"[1-9]\d{2,3}x[1-9]\d{2,3}", a.size)):
         p.error("--size 仅用于 window，格式如 1280x720")
     if (a.target or a.build_only) and not ios:
@@ -171,6 +174,10 @@ def execute(a, temp, out, run, notes):
     else:
         app, bundle = build(a, temp, out, hidden, command, notes)
         if a.build_only:
+            if a.save_app:
+                archive = out / "KungFuScholar-Simulator.zip"
+                subprocess.run(["ditto", "-c", "-k", "--keepParent", app, archive], check=True)
+                notes.append("[模拟器体验包](KungFuScholar-Simulator.zip) 仅适用于匹配架构的模拟器。")
             return "BUILD_ONLY"
         deploy(a, app, bundle, run, results, notes)
         if a.play:

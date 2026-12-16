@@ -5,12 +5,44 @@ const INK := Color("#142f31")
 const GOLD := Color("#ffe295")
 const RED := Color("#aa3622")
 var level
+var bursts: Array[Dictionary] = []
 
-func _process(_delta: float):
+func burst(where: Vector2, color: Color):
+    bursts.append({"origin": where, "color": color, "age": 0.0})
+
+func _process(delta: float):
+    for b in bursts:
+        b.age += delta
+    while bursts and bursts.front().age > 0.46:
+        bursts.pop_front()
     queue_redraw()
+
+func _sparkles():
+    for b in bursts:
+        var progress: float = b.age / 0.46
+        var color: Color = b.color
+        color.a = 1-progress
+        for i in 16:
+            var ray := Vector2.from_angle(TAU*i/16+0.3)
+            var tip: Vector2 = b.origin+ray*(20+progress*(70+i%4*20))+Vector2(0,95*progress*progress)
+            draw_line(tip-ray*14,tip,INK.lerp(color,0.7)*Color(1,1,1,color.a),6,true)
+            draw_line(tip-ray*12,tip,color,4,true)
+
+func _barrier(x: float, text: String):
+    for y in [530,615]:
+        draw_line(Vector2(x-12,y),Vector2(x+12,y+13),INK,8)
+    draw_line(Vector2(x,490),Vector2(x,662),INK,12)
+    draw_line(Vector2(x,486),Vector2(x,660),Color("#83532e"),7)
+    draw_rect(Rect2(x-77,485,154,51), INK)
+    draw_rect(Rect2(x-74,488,148,45), GOLD, false, 2)
+    draw_string(FONT,Vector2(x-70,519),text,HORIZONTAL_ALIGNMENT_CENTER,140,23,GOLD)
 
 func _draw():
     var t: float = level.clock
+    if level.step == level.Step.POST:
+        _barrier(1220, "破桩通行")
+    if level.step == level.Step.TRAIL:
+        _barrier(3550, "集齐三印")
     for i in 3:
         if level.saved[i]:
             continue
@@ -38,10 +70,11 @@ func _draw():
         draw_set_transform(Vector2.ZERO)
     var boss: float = level.BOSS_X
     if level.guardian.warning > 0 and level.guardian.hp > 0:
-        var c := Color(1,0.2,0.05,0.2+level.guardian.warning*0.5)
-        draw_rect(Rect2(boss-710,641,640,21),c)
+        var c := Color(1,0.2,0.05,0.45+level.guardian.warning*0.5)
+        draw_rect(Rect2(boss-710,636,640,29),Color("#761b19bf"))
+        draw_rect(Rect2(boss-70-640*level.guardian.warning,637,640*level.guardian.warning,26),c)
         for i in 12:
-            var x := boss-110-i*52
+            var x := boss-80-i*52-fposmod(t*150,52)
             draw_polyline(PackedVector2Array([Vector2(x,642),Vector2(x-12,651),Vector2(x,660)]),GOLD,4,true)
     if level.pulse > 0:
         var point := Vector2(level.pulse,650)
@@ -59,9 +92,24 @@ func _draw():
     draw_rect(Rect2(goal-140,428,280,18),INK)
     draw_rect(Rect2(goal-158,391,316,26),RED)
     draw_rect(Rect2(goal-178,386,356,14),INK)
+    for side in [-1,1]:
+        var roof := PackedVector2Array([Vector2(goal,385),Vector2(goal+120*side,380),
+            Vector2(goal+170*side,367),Vector2(goal+204*side,346),
+            Vector2(goal+178*side,393),Vector2(goal,398)])
+        draw_colored_polygon(roof,Color("#235753"))
+        draw_polyline(roof,INK,5,true)
+        draw_line(Vector2(goal+146*side,398),Vector2(goal+146*side,525),RED,4)
+        var lamp := Vector2(goal+146*side,460+sin(t*3)*3)
+        draw_circle(lamp,28,INK)
+        draw_circle(lamp,25,RED)
+        draw_circle(lamp,18,Color("#f88c36"))
+        draw_circle(lamp,12,GOLD)
+        for offset in [-1,1]:
+            draw_rect(Rect2(lamp.x-14,lamp.y+offset*25-4,28,8),INK)
     draw_rect(Rect2(goal-70,391,140,53),INK)
     draw_string(FONT,Vector2(goal-68,429),"竹影关",HORIZONTAL_ALIGNMENT_CENTER,136,34,GOLD)
     if level.guardian.hp == 0:
         for i in 22:
             var point := Vector2(goal+sin(i*2.5)*83,660-fposmod(i*34+t*70,210))
             draw_circle(point,3+sin(t*4+i),GOLD)
+    _sparkles()
