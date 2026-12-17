@@ -19,6 +19,12 @@ iPhone 17 后台模拟器最终通过 119 项检查，保存 19 张截图。左�
 
 [操作图标](screens/lesson.jpg) · [竹影拳蓄力](screens/ready.jpg) · [圆盘跑跳](screens/seals.jpg) · [角色靠近左侧时摇杆变淡](screens/edge_left.jpg) · [技能键避让滚轮](screens/wheel.jpg)
 
+## 关卡配置 · 2026-12-17
+
+P1 从两个场景加载各自的试炼资源。iPhone 17 后台模拟器通过 131 项检查，保存 22 张截图。除原第一关、重试、重玩、练功场和技能回归外，还连续验证「听雨渡」原型的两枚字印、指定首诗、50 点守关体力、结算和成绩隔离。没有在玩家菜单开放第二关。脚本通关用时只反映模拟输入，不能用来判断新玩家时长。
+
+[关卡配置说明](authoring.md) · [雨声字印](screens/ferry.jpg) · [春晓](screens/spring.jpg) · [独立结算](screens/ferry_won.jpg)
+
 ## 复现
 
 在 ClassicGames 根目录执行。先从设备清单选择一台空闲、已关机的 iPhone 模拟器，将 UDID 赋给 SIM。后台验证时退出 Simulator 图形应用。这里的脚本只会启动指定的模拟器，自动测试结束后恢复由脚本启动的设备。

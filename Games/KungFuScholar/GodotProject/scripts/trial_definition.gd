@@ -1,0 +1,62 @@
+extends Resource
+
+# Authored once per route. Per-run state always belongs to the scene.
+@export_group("Story")
+@export var id: StringName
+@export var chapter: String
+@export var opening: String
+@export var closing: String
+@export var gate_name: String
+@export var victory: String
+@export var first_poem: String
+
+@export_group("Route")
+@export var length: int
+@export var post_x: float
+@export var trail_start: float
+@export var seal_text: String
+@export var seals: PackedFloat32Array
+@export var guard_start: float
+@export var boss_x: float
+@export var finish: float
+
+@export_group("Challenge")
+@export_range(0, 60) var wheel_travel: int = 54
+@export_range(30, 300, 10) var guard_hp: int = 90
+@export_range(2.0, 6.0, 0.1) var wave_interval: float = 2.6
+
+func best_key() -> StringName:
+    return StringName("trial_best_" + str(id))
+
+func post_limit() -> float:
+    return trail_start - 50
+
+func trail_limit() -> float:
+    return guard_start - 270
+
+func validate() -> String:
+    if not String(id).is_valid_identifier():
+        return "id 需要稳定的标识符"
+    for field in ["chapter", "opening", "closing", "gate_name", "victory", "first_poem"]:
+        if str(get(field)).strip_edges().is_empty():
+            return field + " 不能为空"
+    if chapter.length() > 11 or gate_name.length() > 3 or victory.length() > 6:
+        return "关名或门匾超出显示范围"
+    if opening.length() > 21 or closing.length() > 21:
+        return "开场或结尾文案过长"
+    if seals.is_empty() or seals.size() != seal_text.length() or seals.size() > 6:
+        return "每个字印需对应一个位置，限 1 至 6 枚"
+    if post_x < 820 or post_limit() - post_x < 150:
+        return "木桩与出生点或第一道门过近"
+    var previous := trail_start
+    for x in seals:
+        if not is_finite(x) or x - previous < 380:
+            return "字印须向右排列，并为助跑和落地留足距离"
+        previous = x
+    if trail_limit() - previous < 210 or boss_x - guard_start < 400:
+        return "集印出口或守关检查点过近"
+    if finish - boss_x < 420 or length - finish < 240 or length <= 3200:
+        return "山门须位于守关者之后，并预留场景边界"
+    if wheel_travel < 0 or wheel_travel > 60 or guard_hp < 30 or wave_interval < 2:
+        return "检查滚轮振幅、守关者体力与地波间隔"
+    return ""

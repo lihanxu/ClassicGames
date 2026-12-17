@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/main/adventure.tscn" id="1"]
+[ext_resource type="Resource" path="res://data/trials/ferry_demo.tres" id="2"]
+
+[node name="FerryDemo" instance=ExtResource("1")]
+trial = ExtResource("2")

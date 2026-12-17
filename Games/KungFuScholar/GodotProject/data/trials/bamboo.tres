@@ -1,0 +1,24 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/trial_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bamboo"
+chapter = "第一关    竹影三试"
+opening = "小砚要去渡口送信。先过师父的三试！"
+closing = "师父让开山门。远处传来一声船铃。"
+gate_name = "竹影关"
+victory = "竹影通关"
+first_poem = "登鹳雀楼"
+length = 5660
+post_x = 940.0
+trail_start = 1210.0
+seal_text = "风竹月"
+seals = PackedFloat32Array(1680, 2370, 3060)
+guard_start = 3760.0
+boss_x = 4350.0
+finish = 5170.0
+wheel_travel = 54
+guard_hp = 90
+wave_interval = 2.6

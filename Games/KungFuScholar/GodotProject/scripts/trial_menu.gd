@@ -80,7 +80,6 @@ func present(state: String, title: String, text: String, extra: String, options:
     card.queue_redraw()
     _finger = -1
     _press = -1
-    chapter.text = "第一关    竹影三试"
     headline.text = title
     message.text = text
     detail.text = extra

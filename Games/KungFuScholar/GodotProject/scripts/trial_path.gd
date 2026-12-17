@@ -39,20 +39,21 @@ func _barrier(x: float, text: String):
 
 func _draw():
     var t: float = level.clock
+    var trial = level.trial
     if level.step == level.Step.POST:
-        _barrier(1220, "破桩通行")
+        _barrier(trial.post_limit() + 60, "破桩通行")
     if level.step == level.Step.TRAIL:
-        _barrier(3550, "集齐三印")
-    for i in 3:
+        _barrier(trial.trail_limit() + 60, "集齐字印")
+    for i in trial.seals.size():
         if level.saved[i]:
             continue
-        var x: float = level.SEALS[i]
+        var x: float = trial.seals[i]
         var seal := Vector2(x, 447+sin(t*3+i)*8)
         draw_circle(seal, 49, Color("#ffd04445"))
         draw_circle(seal, 38, INK)
         draw_circle(seal, 35, GOLD)
         draw_circle(seal, 30, RED)
-        draw_string(FONT,seal+Vector2(-28,15),"风竹月"[i],HORIZONTAL_ALIGNMENT_CENTER,56,42,GOLD)
+        draw_string(FONT,seal+Vector2(-28,15),trial.seal_text[i],HORIZONTAL_ALIGNMENT_CENTER,56,42,GOLD)
         for j in 4:
             var pos := seal+Vector2.from_angle(t*1.8+j*PI/2)*(48+sin(t*4+j)*4)
             draw_line(pos-Vector2(5,0),pos+Vector2(5,0),GOLD,3)
@@ -68,7 +69,7 @@ func _draw():
             draw_line(ray*7,ray*19,GOLD,4,true)
         draw_circle(Vector2.ZERO,9,INK)
         draw_set_transform(Vector2.ZERO)
-    var boss: float = level.BOSS_X
+    var boss: float = trial.boss_x
     if level.guardian.warning > 0 and level.guardian.hp > 0:
         var c := Color(1,0.2,0.05,0.45+level.guardian.warning*0.5)
         draw_rect(Rect2(boss-710,636,640,29),Color("#761b19bf"))
@@ -81,7 +82,7 @@ func _draw():
         for i in 4:
             draw_arc(point+Vector2(i*15,0),50-i*6,PI,TAU,26,RED,12,true)
             draw_arc(point+Vector2(i*15,0),50-i*6,PI,TAU,26,GOLD,5,true)
-    var goal: float = level.FINISH
+    var goal: float = trial.finish
     for s in [-1,1]:
         var foot := Vector2(goal+s*106,660)
         draw_line(foot,foot-Vector2(0,244),INK,28)
@@ -107,7 +108,7 @@ func _draw():
         for offset in [-1,1]:
             draw_rect(Rect2(lamp.x-14,lamp.y+offset*25-4,28,8),INK)
     draw_rect(Rect2(goal-70,391,140,53),INK)
-    draw_string(FONT,Vector2(goal-68,429),"竹影关",HORIZONTAL_ALIGNMENT_CENTER,136,34,GOLD)
+    draw_string(FONT,Vector2(goal-68,429),trial.gate_name,HORIZONTAL_ALIGNMENT_CENTER,136,34,GOLD)
     if level.guardian.hp == 0:
         for i in 22:
             var point := Vector2(goal+sin(i*2.5)*83,660-fposmod(i*34+t*70,210))

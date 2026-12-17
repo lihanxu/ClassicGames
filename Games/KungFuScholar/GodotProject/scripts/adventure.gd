@@ -1,9 +1,8 @@
 extends "res://scripts/main.gd"
 
 enum Step { POST, TRAIL, GUARD, EXIT }
-const SEALS := [1680.0, 2370.0, 3060.0]
-const BOSS_X := 4350.0
-const FINISH := 5170.0
+const TrialDefinition := preload("res://scripts/trial_definition.gd")
+@export var trial: TrialDefinition
 const MENU := ["回到首页", "home"]
 
 var menu := preload("res://scripts/trial_menu.gd").new()
@@ -19,7 +18,7 @@ var elapsed := 0.0
 var attempts := 0
 var hurt := 0
 var immune := 0.0
-var saved := [false, false, false]
+var saved: Array[bool] = []
 var pulse := -1.0
 var cooldown := 2.5
 var hint: Label
@@ -30,7 +29,17 @@ var notice_left := 0.0
 var started := false
 
 func _ready():
-    court_width = 5660
+    var problem := trial.validate() if trial else "缺少关卡配置"
+    if problem.is_empty() and not scroll.start_with(trial.first_poem):
+        problem = "找不到引导诗 " + trial.first_poem
+    if not problem.is_empty():
+        push_error(scene_file_path + " " + problem)
+        process_mode = PROCESS_MODE_DISABLED
+        return
+    saved.resize(trial.seals.size())
+    saved.fill(false)
+    court_width = trial.length
+    training_dummy.position.x = trial.post_x
     $Terrain/Floor.shape = $Terrain/Floor.shape.duplicate()
     $Terrain/Floor.shape.size.x = court_width
     $Terrain/Floor.position.x = court_width / 2.0
@@ -38,12 +47,12 @@ func _ready():
     var court := $BambooCourt
     for branch in ["Forest", "Near"]:
         var layer := court.get_node(branch)
-        for x in [3290, 3810, 4620, 4940]:
+        for x in range(3290, court_width, 550):
             var grove := layer.get_node("East").duplicate() as Sprite2D
             grove.position.x = x + (155 if branch == "Near" else -280)
-            grove.flip_h = x in [3290, 4620]
+            grove.flip_h = (x - 3290) % 1100 == 0
             layer.add_child(grove)
-    court.get_node("EastBanner").position.x = 3740
+    court.get_node("EastBanner").position.x = trial.guard_start - 20
     var wind := court.get_node("Wind").duplicate() as Node2D
     wind.position.x = 3200
     court.add_child(wind)
@@ -60,12 +69,15 @@ func _ready():
             effects.play("hit"))
     path.level = self
     add_child(path)
+    guardian.max_hp = trial.guard_hp
     add_child(guardian)
+    guardian.reset()
     player.z_index = 1
-    guardian.position = Vector2(BOSS_X,660)
+    guardian.position = Vector2(trial.boss_x,660)
     guardian.struck.connect(_on_guard_hit)
     guardian.blocked.connect(func(): _notify("灵盾挡住了！点卷轴答题，再出拳"))
     $HUD.add_child(menu)
+    menu.chapter.text = trial.chapter
     menu.selected.connect(_action)
     _build_status()
     menu.fit(Rect2(ui.position,ui.size))
@@ -120,8 +132,8 @@ func _update_sound_icon():
 
 func _home():
     ui.hide()
-    var best := int(get_tree().get_meta("trial_best", 0))
-    var line := "向右出发，答对诗句可使出竹影拳"
+    var best := int(get_tree().get_meta(trial.best_key(), 0))
+    var line := trial.opening
     if best > 0:
         line = "本次最快   %02d分%02d秒    试试无伤通关" % [floori(best/60.0), best%60]
     menu.present("start","功夫学家","破木桩    集字印    战师父",line,
@@ -141,7 +153,7 @@ func _action(action: String):
         "retry":
             attempts += 1
             player.health = player.max_health
-            player.position = Vector2(1210 if step == Step.TRAIL else 3760,660)
+            player.position = Vector2(trial.trail_start if step == Step.TRAIL else trial.guard_start,660)
             player.velocity = Vector2.ZERO
             player.sprite.flip_h = false
             player.charged = false
@@ -172,7 +184,7 @@ func _notify(text: String, duration := 1.2):
     notice_left = duration
 
 func _update_goal():
-    lives.text = "体力   %d / 3" % player.health
+    lives.text = "体力   %d / %d" % [player.health, player.max_health]
     var goal := ""
     match step:
         Step.POST:
@@ -185,8 +197,8 @@ func _update_goal():
         Step.TRAIL:
             ui.get_node("CourtTitle").text = "二    集印"
             var next := saved.find(false)
-            var direction := "向左" if next >= 0 and player.position.x > SEALS[next] + 55 else "向右"
-            goal = "%s跑跳，越过滚轮收集字印    %d / 3" % [direction, saved.count(true)]
+            var direction := "向左" if next >= 0 and player.position.x > trial.seals[next] + 55 else "向右"
+            goal = "%s跑跳，越过滚轮收集字印    %d / %d" % [direction, saved.count(true), saved.size()]
         Step.GUARD:
             ui.get_node("CourtTitle").text = "三    问武"
             goal = "向右挑战师父，点卷轴答题破盾" if guardian.shield else "靠近出拳，红光亮起时跳过地波"
@@ -207,13 +219,13 @@ func _control_clearance(center: Vector2) -> float:
     var nearest := super(center)
     if step == Step.TRAIL:
         var to_view := path.get_global_transform_with_canvas()
-        for i in SEALS.size():
+        for i in trial.seals.size():
             if not saved[i]:
                 nearest = minf(nearest, center.distance_to(to_view * Vector2(wheel_x(i), 630)))
     return nearest
 
 func wheel_x(index: int) -> float:
-    return SEALS[index] + 54 * sin(clock * (1.7 + index*0.5) + index * 2)
+    return trial.seals[index] + trial.wheel_travel * sin(clock * (1.7 + index*0.5) + index * 2)
 
 func _damage():
     if immune > 0:
@@ -241,26 +253,26 @@ func _on_guard_hit(dealt: int):
         step = Step.EXIT
         pulse = -1
         effects.play("charge")
-        _notify("师父认可了你，去山门吧！", 1.8)
+        _notify(trial.closing, 2.4)
 
 func _guard_tick(delta: float):
     if guardian.shield:
         return
-    if player.position.x >= BOSS_X - 580 or cooldown < 1:
+    if player.position.x >= trial.boss_x - 580 or cooldown < 1:
         if cooldown > 0.8 and cooldown - delta <= 0.8:
             effects.play("warning")
         cooldown -= delta
     guardian.warning = clampf(1.0-cooldown, 0, 1)
     if cooldown <= 0:
-        pulse = BOSS_X-80
-        cooldown = 2.6
+        pulse = trial.boss_x-80
+        cooldown = trial.wave_interval
         effects.play("wave")
         guardian.warning = 0
     if pulse > 0:
         pulse -= 420*delta
         if absf(player.position.x-pulse) < 48 and player.position.y > 605:
             _damage()
-        if pulse < BOSS_X-750:
+        if pulse < trial.boss_x-750:
             pulse = -1
 
 func _physics_process(delta: float):
@@ -274,7 +286,7 @@ func _physics_process(delta: float):
     player.sprite.modulate = Color("#ffad95") if immune > 0 and int(immune*10)%2 else Color.WHITE
     match step:
         Step.POST:
-            player.position.x = minf(player.position.x,1160)
+            player.position.x = minf(player.position.x,trial.post_limit())
             if training_dummy.durability == 0:
                 step = Step.TRAIL
                 training_dummy.get_node("Body").set_deferred("disabled",true)
@@ -283,34 +295,34 @@ func _physics_process(delta: float):
                 path.burst(training_dummy.position + Vector2(0,-62),Color("#ffdb68"))
                 effects.play("seal")
                 combo_label.hide()
-                _notify("破桩成功！向右收集三枚字印",1.5)
+                _notify("破桩成功！向右收集字印",1.5)
         Step.TRAIL:
-            player.position.x = minf(player.position.x,3490)
-            for i in SEALS.size():
+            player.position.x = minf(player.position.x,trial.trail_limit())
+            for i in trial.seals.size():
                 if saved[i]:
                     continue
-                if absf(player.position.x-SEALS[i]) < 76 and player.position.y <= 572:
+                if absf(player.position.x-trial.seals[i]) < 76 and player.position.y <= 572:
                     saved[i] = true
                     effects.play("seal")
-                    path.burst(Vector2(SEALS[i],447),Color("#ffe682"))
-                    _notify("收集字印    %s    %d / 3" % ["风竹月"[i],saved.count(true)],0.8)
+                    path.burst(Vector2(trial.seals[i],447),Color("#ffe682"))
+                    _notify("收集字印    %s    %d / %d" % [trial.seal_text[i], saved.count(true), saved.size()],0.8)
                 elif absf(player.position.x-wheel_x(i)) < 48 and player.position.y > 601:
                     _damage()
             if not saved.has(false):
                 step = Step.GUARD
-                _notify("集齐三印！点卷轴答题，向右破盾", 1.8)
+                _notify("字印集齐！点卷轴答题，向右破盾", 1.8)
         Step.GUARD:
-            player.position.x = minf(player.position.x,BOSS_X-72)
+            player.position.x = minf(player.position.x,trial.boss_x-72)
             _guard_tick(delta)
         Step.EXIT:
-            if player.position.x >= FINISH:
+            if player.position.x >= trial.finish:
                 ui.hide()
                 var stars := 3 if hurt == 0 else (2 if attempts == 0 else 1)
-                var best := int(get_tree().get_meta("trial_best", 0))
+                var best := int(get_tree().get_meta(trial.best_key(), 0))
                 if best == 0 or int(elapsed) < best:
-                    get_tree().set_meta("trial_best", int(elapsed))
+                    get_tree().set_meta(trial.best_key(), int(elapsed))
                 effects.play("clear")
                 menu.medals = stars
-                menu.present("won", "竹影通关","获得 %d 枚金印    用时 %s" % [stars,_time()],
-                    "集齐风竹月    受伤 %d 次    重试 %d 次" % [hurt,attempts], [["再玩一次","replay"],MENU])
+                menu.present("won", trial.victory,"获得 %d 枚金印    用时 %s" % [stars,_time()],
+                    "集齐%s    受伤 %d 次    重试 %d 次" % [trial.seal_text, hurt, attempts], [["再玩一次","replay"],MENU])
     _update_goal()

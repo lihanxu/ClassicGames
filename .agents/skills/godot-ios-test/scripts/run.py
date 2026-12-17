@@ -20,11 +20,13 @@ ROOT = Path.cwd()
 if (ROOT / "Games/KungFuScholar/GodotProject/project.godot").is_file():
     ROOT = ROOT / "Games/KungFuScholar"
 CHECKS = ("player", "training", "fullscreen", "skill", "adventure")
-SHOTS = {"trial": ["title", "lesson", "wheel", "lost", "seals", "guardian", "warning", "gate", "victory"],
+SHOTS = {"trial": ["title", "lesson", "wheel", "lost", "seals", "guardian", "warning", "gate", "victory",
+                  "ferry", "spring", "ferry_won"],
          "skill": ["poem", "correct", "ready", "power"],
          "training": ["combo", "jump", "reverse", "edge_left", "edge_right"]}
 REQUIRED = {"trial": ["Entry", "Slide to reverse", "Stationary skill target", "Skill contrast restored", "Post cleared", "Failure screen", "Retry", "Three seals", "Shield blocked",
-                      "Shield down", "Guardian defeated", "Trial won", "Fresh replay"],
+                      "Shield down", "Guardian defeated", "Trial won", "Fresh replay",
+                      "Ferry data", "Ferry post", "Ferry seals", "Ferry poem", "Ferry won", "Separate best times"],
             "skill": ["Complete poem", "Charge ready", "Hit 1 to 20", "Charge spent"],
             "training": ["Hit 5 to 0", "Round reset", "Two-finger jump", "Cleared post",
                          "Facing left", "Hit 1 to 40", "Wall left", "Wall right"]}
@@ -154,7 +156,7 @@ def execute(a, temp, out, run, notes):
             print(marker, flush=True)
         inject(game, run, a.suite)
         dry = out / "dry"
-        command(hidden + ["--fixed-fps", "60", "--quit-after", "3600", "--log-file", temp / "dry.log"],
+        command(hidden + ["--fixed-fps", "60", "--quit-after", "5400", "--log-file", temp / "dry.log"],
                 out / "dry.log", env=dict(os.environ, KFS_OUTPUT=str(dry)))
         total = validate(dry, run, a.suite, False)
         notes.append(f"无窗口场景预跑通过 {total} 项，无渲染截图。")

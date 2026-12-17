@@ -32,7 +32,23 @@ func punch() -> void:
     touch(1,"attack",false)
     await tick(31)
 
+func check_definitions() -> void:
+    var first = preload("res://data/trials/bamboo.tres")
+    var other = preload("res://data/trials/ferry_demo.tres")
+    check(first.validate().is_empty() and other.validate().is_empty(), "Valid routes")
+    check(first.best_key() != other.best_key(), "Independent route IDs")
+    var broken = first.duplicate()
+    broken.seals = PackedFloat32Array([1680])
+    check(not broken.validate().is_empty(), "Reject missing seal")
+    broken.seals = PackedFloat32Array([1680, 1670, 3150])
+    check(not broken.validate().is_empty(), "Reject reversed positions")
+    broken.seals = first.seals.duplicate()
+    broken.finish = broken.boss_x
+    check(not broken.validate().is_empty(), "Reject inaccessible gate")
+    check(first.validate().is_empty(), "Validation leaves shared resource intact")
+
 func run() -> void:
+    check_definitions()
     root.size = Vector2i(2622, 1206)
     change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
     await scene_changed
@@ -73,7 +89,7 @@ func run() -> void:
     check(paused and game.menu.mode == "lost","Failure")
     await option(game.menu.buttons[0])
     check(not paused and player.health==3 and game.attempts==1,"Checkpoint retry")
-    for x in game.SEALS:
+    for x in game.trial.seals:
         await walk(x-155)
         touch(0,"move_right",true)
         touch(1,"jump",true)
@@ -105,9 +121,9 @@ func run() -> void:
         await punch()
     print("Guardian: ",game.guardian.hp," hp=",player.health)
     check(game.step == game.Step.EXIT,"Guardian defeated")
-    await walk(game.FINISH+5)
+    await walk(game.trial.finish+5)
     check(paused and game.menu.mode == "won","Completion")
-    check(game.menu.medals == 1 and get_meta("trial_best",0)>0,"Results")
+    check(game.menu.medals == 1 and get_meta(game.trial.best_key(),0)>0,"Results")
     await option(game.menu.buttons[0])
     await tick(16)
     game = current_scene

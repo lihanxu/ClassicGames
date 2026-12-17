@@ -36,6 +36,7 @@
 
 - [运行、素材与测试说明](GodotProject/README.md)
 - [正式游戏设计书与制作路线](Documents/GDD/game-design.md)
+- [关卡配置与听雨渡复用样例](Documents/GDD/authoring.md)
 - [关卡计划和验收](Documents/GDD/bamboo-trial.md)
 - [验证记录](Documents/GDD/verification.md)
 

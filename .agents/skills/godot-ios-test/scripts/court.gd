@@ -264,20 +264,20 @@ func trial():
         return
     await button_tap(scene.menu.buttons[0])
     check(scene.attempts == 1 and player.health == 3, "Retry")
-    for x in scene.SEALS:
+    for x in scene.trial.seals:
         await walk_to(x - 155)
         finger(0, "move_right", true)
         finger(1, "jump", true)
         await tick(4)
         finger(1, "jump", false)
         await tick(21)
-        if x == scene.SEALS[0]:
+        if x == scene.trial.seals[0]:
             await shot("seals")
         await tick(30)
         finger(0, "move_right", false)
         await tick(6)
     check(scene.saved.count(true) == 3, "Three seals")
-    await walk_to(scene.BOSS_X - 80)
+    await walk_to(scene.trial.boss_x - 80)
     await jab()
     check(scene.guardian.shield and scene.guardian.hp == 90, "Shield blocked")
     check(is_equal_approx(skill_key.modulate.a, 1.0), "Skill contrast restored")
@@ -307,9 +307,9 @@ func trial():
     for i in 6:
         await jab()
     check(scene.guardian.hp == 0, "Guardian defeated")
-    await walk_to(scene.FINISH - 325)
+    await walk_to(scene.trial.finish - 325)
     await shot("gate")
-    await walk_to(scene.FINISH + 5)
+    await walk_to(scene.trial.finish + 5)
     check(scene.menu.mode == "won", "Trial won")
     await shot("victory")
     if scene.menu.mode == "won":
@@ -318,6 +318,58 @@ func trial():
         var fresh = get_tree().current_scene
         check(fresh.started and fresh.player.health == 3 and not fresh.saved.has(true)
             and fresh.step == fresh.Step.POST and not get_tree().paused, "Fresh replay")
+
+func ferry_demo():
+    # An inherited scene swaps only its data resource. Use touch input throughout.
+    var tree := get_tree()
+    var first_key: StringName = tree.current_scene.trial.best_key()
+    var first_score: int = tree.get_meta(first_key, 0)
+    tree.paused = false
+    tree.change_scene_to_file("res://scenes/prototypes/ferry_demo.tscn")
+    await tree.scene_changed
+    scene = tree.current_scene
+    player = scene.player
+    post = scene.training_dummy
+    var route = scene.trial
+    check(scene.menu.chapter.text.contains("听雨渡") and scene.saved.size() == 2
+        and scene.guardian.hp == 50 and not tree.has_meta(route.best_key()), "Ferry data")
+    await button_tap(scene.menu.buttons[0])
+    await walk_to(route.post_x - 70)
+    for i in 5:
+        await jab()
+    check(scene.step == scene.Step.TRAIL, "Ferry post")
+    for x in route.seals:
+        await walk_to(x - 155)
+        finger(0, "move_right", true)
+        finger(1, "jump", true)
+        await tick(4)
+        finger(1, "jump", false)
+        await tick(22)
+        if x == route.seals[0]:
+            await shot("ferry")
+        await tick(29)
+        finger(0, "move_right", false)
+        await tick(5)
+    check(scene.saved.count(true) == 2 and scene.step == scene.Step.GUARD, "Ferry seals")
+    await walk_to(route.boss_x - 80)
+    finger(1, "skill", true)
+    await tick(4)
+    finger(1, "skill", false)
+    var scroll = scene.scroll
+    check(scroll.visible and scroll.heading.text == "春晓", "Ferry poem")
+    await shot("spring")
+    for choice in scroll.choices:
+        if choice.text.ends_with("花落知多少"):
+            await button_tap(choice)
+            break
+    await tick(85)
+    for i in 3:
+        await jab()
+    await walk_to(route.finish + 5)
+    check(scene.menu.mode == "won" and scene.menu.headline.text == "听雨通关", "Ferry won")
+    check(tree.get_meta(route.best_key(), 0) > 0 and first_score > 0 and
+        tree.get_meta(first_key, 0) == first_score and first_key != route.best_key(), "Separate best times")
+    await shot("ferry_won")
 
 func practice():
     get_tree().paused = false
@@ -332,6 +384,7 @@ func run():
     record("Godot %s | %s %s | %s | %s" % [Engine.get_version_info().string, OS.get_name(), OS.get_version(), OS.get_model_name(), RenderingServer.get_video_adapter_name()])
     if SUITE in ["trial", "all"]:
         await trial()
+        await ferry_demo()
     await practice()
     if rendered:
         layout()

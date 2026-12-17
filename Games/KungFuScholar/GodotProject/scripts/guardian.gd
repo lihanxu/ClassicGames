@@ -2,8 +2,8 @@ extends StaticBody2D
 signal struck(amount: int)
 signal blocked
 
-const MAX_HP := 90
-var hp := MAX_HP
+var max_hp := 90
+var hp := max_hp
 var shield := true
 var warning := 0.0
 var flash := 0.0
@@ -21,7 +21,7 @@ func _ready():
 func reset():
     modulate.a = 1
     shield = true
-    hp = MAX_HP
+    hp = max_hp
     warning = 0
     flash = 0
     body.set_deferred("disabled", false)
@@ -117,6 +117,6 @@ func _draw():
     var font := preload("res://assets/fonts/MaShanZheng-Regular.ttf")
     draw_string(font,Vector2(-100,-251),"灵盾    熊猫师父" if shield else "熊猫师父",HORIZONTAL_ALIGNMENT_CENTER,200,24,cream)
     draw_rect(Rect2(-94,-243,188,6),ink)
-    draw_rect(Rect2(-94,-243,188.0*hp/MAX_HP,6),gold)
+    draw_rect(Rect2(-94,-243,188.0*hp/max_hp,6),gold)
     if flash > 0:
         draw_arc(Vector2(-48,-68),70*(1-flash/0.23),0,TAU,30,gold,6,true)

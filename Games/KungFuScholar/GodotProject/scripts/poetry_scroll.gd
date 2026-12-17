@@ -60,6 +60,13 @@ func fit(safe: Rect2) -> void:
     paper.scale = Vector2.ONE * minf(1.0, minf(room.x / PAPER.x, room.y / PAPER.y))
     paper.position = (safe.get_center() - PAPER * paper.scale * 0.5).round()
 
+func start_with(title: String) -> bool:
+    for i in VERSES.size():
+        if VERSES[i][0] == title:
+            verse = i
+            return true
+    return false
+
 func open() -> void:
     if visible or get_tree().paused:
         return
