@@ -6,6 +6,8 @@ const PAD_RADIUS := 110.0
 const KNOB_RADIUS := 46.0
 const TRAVEL := PAD_RADIUS - KNOB_RADIUS - 6.0
 const DEAD_ZONE := 22.0
+const RUN_ZONE := 48.0
+const WALK_STRENGTH := 0.36
 const HIT_SLOP := 9.0
 const RIM := Color("#f5d18b9c")
 const IVORY := Color("#fff2cb")
@@ -88,10 +90,10 @@ func _notification(what: int) -> void:
 		NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_EXIT_TREE:
 			_reset_touches()
 
-func _set_key(key: Button, down: bool) -> void:
+func _set_key(key: Button, down: bool, strength := 1.0) -> void:
 	key.set_pressed_no_signal(down)
 	if down:
-		Input.action_press(key.name)
+		Input.action_press(key.name, strength)
 	else:
 		Input.action_release(key.name)
 	if key in _actions:
@@ -116,8 +118,11 @@ func _slide(delta: Vector2) -> void:
 		if _direction:
 			_set_key($move_left if _direction < 0 else $move_right, false)
 		_direction = next
-		if _direction:
-			_set_key($move_left if _direction < 0 else $move_right, true)
+	if _direction:
+		# The inner ring gives fine control. Full horizontal deflection still
+		# reaches running speed even when the thumb drifts vertically.
+		var strength := lerpf(WALK_STRENGTH, 1.0, smoothstep(DEAD_ZONE, RUN_ZONE, absf(dx)))
+		_set_key($move_left if _direction < 0 else $move_right, true, strength)
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:

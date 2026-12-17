@@ -91,5 +91,21 @@ func run() -> void:
     for i in 3:
         await jab()
     check(dummy.durability == 0 and counter.text == "5 连击", "Five-hit streak")
+    await tick(100)
+    player.reset_fight()
+    var landed: Array[int] = []
+    var hp: int = dummy.durability
+    for frame in 72:
+        if frame in [0, 14, 28]:
+            touch(1, "attack", true)
+        if frame in [2, 16, 30]:
+            touch(1, "attack", false)
+        await tick(1)
+        if dummy.durability != hp:
+            landed.append(frame)
+            hp = dummy.durability
+    print("Rapid taps @0,14,28 hit frames: ", landed)
+    check(landed.size() == 3 and landed[0] <= 8 and landed[2] <= 42, "Three fast taps each land once")
+    check(player.chain == 3, "Rapid combo stages")
     print("Training checks: ", "FAILED" if failed else "PASS")
     quit(1 if failed else 0)

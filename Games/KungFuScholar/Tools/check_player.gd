@@ -218,6 +218,20 @@ func run() -> void:
     touch(0, "attack", false)
     await tick(30)
     await check_jump_timing()
+    for interrupted in [false, true]:
+        player.recoil(-1.0)
+        await tick(7)
+        touch(1, "jump", true)
+        await tick(2)
+        touch(1, "jump", false)
+        check(player.is_on_floor(), "No escape during recoil")
+        if interrupted:
+            paused = true
+            await tick(2)
+            paused = false
+        await tick(6)
+        check((player.velocity.y < 0) == (not interrupted), "Late jump after recoil respects pause")
+        await tick(60)
     await check_court()
     for scene in ["res://player.tscn", "res://scenes/player/player.tscn"]:
         change_scene_to_file(scene)

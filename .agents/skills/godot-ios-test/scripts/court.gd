@@ -280,9 +280,26 @@ func trial():
         await button_tap(scene.menu.buttons[2])
         await button_tap(scene.menu.buttons[0])
     check(not get_tree().paused, "Resumed")
+    finger(0, "move_right", true)
+    var fine := InputEventScreenDrag.new()
+    fine.index = 0
+    fine.position = scene.ui.get_node("move_right").get_global_rect().get_center() - Vector2(42, 0)
+    get_tree().root.push_input(fine, true)
+    await tick(4)
+    check(player.velocity.x > 100 and player.velocity.x < 180, "Fine approach")
+    finger(0, "move_right", false)
+    await tick(2)
+    check(is_zero_approx(player.velocity.x), "Immediate stop")
     await approach()
     await shot("lesson")
-    for i in 5:
+    for i in 3:
+        finger(1, "attack", true)
+        await tick(2)
+        finger(1, "attack", false)
+        await tick(12)
+    check(post.durability == 20 and player.chain == 3, "Three rapid taps")
+    await tick(12)
+    for i in 2:
         await jab()
     check(scene.step == scene.Step.TRAIL, "Post cleared")
     var skill_key: Button = scene.ui.get_node("skill")

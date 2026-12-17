@@ -6,6 +6,9 @@ signal charge_changed(ready: bool)
 const POWER_FACTOR := 3
 const JUMP_BUFFER := 0.12
 const LEDGE_GRACE := 0.09
+const ATTACK_BUFFER := 0.20
+const PUNCH_SPEED := [1.45, 1.55, 1.25]
+const LINK_FRAME := 4.0
 
 @export var move_speed: float = 360.0
 @export var jump_velocity: float = -650.0
@@ -18,6 +21,7 @@ const LEDGE_GRACE := 0.09
 var health: int
 var gravity: float = float(ProjectSettings.get_setting("physics/2d/default_gravity"))
 var _hit_this_punch := false
+var _connected := false
 var _attack_buffer := 0.0
 var _jump_buffer := 0.0
 var _ledge_left := 0.0
@@ -32,6 +36,7 @@ var _trail := 0.0
 
 func reset_fight() -> void:
     _punch_frame = -1.0
+    _connected = false
     _stun = 0
     _push = 0
     _attack_buffer = 0
@@ -90,6 +95,10 @@ func _physics_process(delta: float) -> void:
     if _chain_left <= 0:
         chain = 0
     if _stun > 0:
+        # A late tap can take effect after recovery, never during knockback.
+        if _stun < JUMP_BUFFER and Input.is_action_just_pressed("jump"):
+            _jump_buffer = JUMP_BUFFER
+        _jump_buffer = maxf(0, _jump_buffer - delta)
         _stun = maxf(0, _stun - delta)
         sprite.rotation = signf(_push) * _stun * 1.33
         velocity.x = _push * _stun / 0.18
@@ -124,7 +133,7 @@ func _physics_process(delta: float) -> void:
         _ledge_left = maxf(0, _ledge_left - delta)
     _attack_buffer = maxf(0.0, _attack_buffer - delta)
     if Input.is_action_just_pressed("attack") or skill:
-        _attack_buffer = 0.18
+        _attack_buffer = ATTACK_BUFFER
     _update_animation(delta)
     if sprite.animation == &"attack" and not _hit_this_punch and sprite.frame in [2, 3]:
         _check_punch()
@@ -140,6 +149,7 @@ func _check_punch() -> void:
         _hit_this_punch = true
         var amount := punch_damage * POWER_FACTOR if charged else punch_damage
         if target.take_hit(amount, facing, charged):
+            _connected = true
             chain = _swing
             _chain_left = 0.86
             _trail = 0.16
@@ -152,7 +162,10 @@ func _update_animation(delta: float) -> void:
     # Step punch poses on the physics clock. Skipped renders cannot skip active hits.
     if _punch_frame >= 0:
         _punch_frame += delta * sprite.sprite_frames.get_animation_speed(&"attack") * sprite.speed_scale
-        if _punch_frame + 0.0001 < sprite.sprite_frames.get_frame_count(&"attack"):
+        # Only a confirmed hit may link out of recovery. Whiffs and blocks
+        # finish the full motion. One press queues at most one punch.
+        var link := _connected and _attack_buffer > 0 and _punch_frame + 0.0001 >= LINK_FRAME
+        if not link and _punch_frame + 0.0001 < sprite.sprite_frames.get_frame_count(&"attack"):
             sprite.frame = floori(_punch_frame + 0.0001)
             return
         _punch_frame = -1
@@ -160,8 +173,9 @@ func _update_animation(delta: float) -> void:
     if _attack_buffer > 0.0:
         _attack_buffer = 0.0
         _hit_this_punch = false
+        _connected = false
         _swing = chain % 3 + 1
-        sprite.speed_scale = [1.0, 1.25, 1.08][_swing - 1]
+        sprite.speed_scale = PUNCH_SPEED[_swing - 1]
         sprite.stop()
         sprite.play(&"attack")
         sprite.pause()
@@ -172,7 +186,7 @@ func _update_animation(delta: float) -> void:
         if sprite.animation != phase:
             sprite.play(phase)
     elif not is_zero_approx(velocity.x):
-        sprite.speed_scale = absf(velocity.x) / 360.0
+        sprite.speed_scale = maxf(0.55, absf(velocity.x) / move_speed)
         sprite.play(&"run")
     else:
         sprite.play(&"idle")

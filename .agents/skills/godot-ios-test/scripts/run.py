@@ -24,7 +24,7 @@ SHOTS = {"trial": ["title", "sound_panel", "lesson", "wheel", "lost", "seals", "
                   "ferry", "spring", "ferry_won"],
          "skill": ["poem", "correct", "ready", "power"],
          "training": ["combo", "jump", "reverse", "edge_left", "edge_right", "buffered"]}
-REQUIRED = {"trial": ["Entry", "Music toggle", "Sound persisted", "Slide to reverse", "Stationary skill target", "Skill contrast restored", "Post cleared", "Failure screen", "Retry", "Three seals", "Continue offered", "Resume progress", "Review poem", "Poem on summit", "Story paused", "Optional page", "Puppet warning", "Sweep dodged", "Three punch finish", "Shield blocked",
+REQUIRED = {"trial": ["Entry", "Music toggle", "Sound persisted", "Slide to reverse", "Fine approach", "Immediate stop", "Three rapid taps", "Stationary skill target", "Skill contrast restored", "Post cleared", "Failure screen", "Retry", "Three seals", "Continue offered", "Resume progress", "Review poem", "Poem on summit", "Story paused", "Optional page", "Puppet warning", "Sweep dodged", "Three punch finish", "Shield blocked",
                       "Shield down", "Guardian defeated", "Trial won", "Fresh replay",
                       "Ferry data", "Ferry post", "Ferry seals", "Ferry poem", "Ferry won", "Separate best times"],
             "skill": ["Complete poem", "Charge ready", "Hit 1 to 20", "Charge spent"],
