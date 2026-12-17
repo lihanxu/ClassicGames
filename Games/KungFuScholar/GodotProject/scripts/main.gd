@@ -68,9 +68,10 @@ func _process(_delta: float) -> void:
 	shadow.modulate.a = 1.0 - height * 0.55
 	training_dummy.update_plate(player.global_position)
 	if ui.visible:
-		ui.fade_skill_near(_skill_clearance(ui.get_node("skill").get_global_rect().get_center()))
+		ui.fade_pad_near(_control_clearance(ui.position + ui.pad_center()))
+		ui.fade_skill_near(_control_clearance(ui.get_node("skill").get_global_rect().get_center()))
 
-func _skill_clearance(center: Vector2) -> float:
+func _control_clearance(center: Vector2) -> float:
 	var torso := player.get_global_transform_with_canvas() * Vector2(0, -65)
 	return center.distance_to(torso)
 

@@ -170,7 +170,7 @@ func _update_goal():
             ui.get_node("CourtTitle").text = "一    破桩"
             goal = "向右靠近木桩，按攻连续出拳"
             if OS.has_feature("mobile") and player.position.x < training_dummy.position.x - 125:
-                goal = "左手向右滑，靠近木桩后连点攻"
+                goal = "向右推摇杆，靠近木桩后连点攻"
             if player.position.x > training_dummy.position.x:
                 goal = "向左转身，击破木桩才能前进"
         Step.TRAIL:
@@ -194,7 +194,7 @@ func _update_goal():
         hint.set_meta("danger", danger)
         hint.add_theme_stylebox_override("normal", _style(Color("#ad3018") if danger else Color("#113933ed"),19,2))
 
-func _skill_clearance(center: Vector2) -> float:
+func _control_clearance(center: Vector2) -> float:
     var nearest := super(center)
     if step == Step.TRAIL:
         var to_view := path.get_global_transform_with_canvas()

@@ -23,8 +23,24 @@ func check_pad() -> void:
     var center := (left + right) / 2
     var press := InputEventScreenTouch.new()
     press.index = 0
-    press.position = center
     press.pressed = true
+    # A circle accepts diagonal pushes, but its bounding box corners are outside.
+    press.position = center + Vector2(96, 96)
+    root.push_input(press, true)
+    drag(0, right)
+    check(not Input.is_action_pressed("move_right"), "Ignore drag starting outside disc")
+    touch(0, "move_right", false)
+    press.position = center + Vector2(65, -80)
+    root.push_input(press, true)
+    check(Input.is_action_pressed("move_right") and ui._offset.y < 0, "Upper diagonal starts running")
+    check(ui._offset.length() <= ui.TRAVEL + 0.01, "Knob stays inside ring")
+    drag(0, center + Vector2(0, -142))
+    check(is_zero_approx(Input.get_axis("move_left", "move_right")) and not Input.is_action_pressed("jump"), "Vertical motion stays neutral")
+    drag(0, center + Vector2(-160, 120))
+    check(Input.is_action_pressed("move_left") and ui._offset.y > 0, "Diagonal reversal beyond disc")
+    touch(0, "move_left", false)
+    check(ui._offset.is_zero_approx(), "Joystick recenters on release")
+    press.position = center
     root.push_input(press, true)
     check(is_zero_approx(Input.get_axis("move_left", "move_right")), "Start on neutral")
     drag(0, left)
