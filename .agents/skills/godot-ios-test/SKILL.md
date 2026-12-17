@@ -10,6 +10,10 @@ description: "用于《功夫学家》Godot 工程的回归测试、桌面窗口
 从包含 `GodotProject` 和 `Tools` 的项目根目录运行。下面用 `$RUN` 表示本 Skill 的入口路径，可先执行
 `RUN=.agents/skills/godot-ios-test/scripts/run.py`。使用 Python 3.9+，默认 Godot 路径为 `/Applications/Godot.app/Contents/MacOS/Godot`，可通过 `GODOT` 指定其他可执行文件。iOS 需要匹配的导出模板与 Xcode，真机还需要现有开发签名。
 
+## iOS 包检查
+
+构建时只在临时导出工程删除没有填写的相机、相册、麦克风用途说明，已填写的内容保留。检查游戏包中的中文字体、OFL 文本、两条音轨、存档脚本和隐私清单，并核对自动操作脚本是否符合所选模式。检查资源路径和文件存在不能代替授权、实际数据行为或发布审核。若有意改变导出内容，请同步调整包检查和测试。
+
 ## 选择执行范围
 
 - 只要求检查游戏时先用 `python3 "$RUN" headless`。五组测试检查玩家、训练、六种屏幕布局、技能与闯关，随后无窗口预跑自动场景。无渲染证据时不要声称看过画面。

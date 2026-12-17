@@ -1,5 +1,6 @@
 """Exercise the skill's launch guards and report checks without booting a device."""
 from pathlib import Path
+import plistlib
 import sys
 import tempfile
 import unittest
@@ -39,6 +40,29 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 apple.deploy(args, None, "app", "case", None, [])
             command.assert_not_called()
+
+    def test_package_modes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            info = root / "Info.plist"
+            info.write_bytes(plistlib.dumps({"NSCameraUsageDescription": "",
+                                            "NSMicrophoneUsageDescription": "保留已有用途"}))
+            apple.strip_empty_descriptions(info)
+            self.assertEqual(plistlib.loads(info.read_bytes()), {"NSMicrophoneUsageDescription": "保留已有用途"})
+            (root / "PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps({}))
+            package = root / "demo.pck"
+            base = b"assets/fonts/OFL.txt MaShanZheng-Regular.ttf hill_path.wav breeze.wav trial_progress.gdc"
+            package.write_bytes(base)
+            apple.check_package(root, True)
+            with self.assertRaises(RuntimeError):
+                apple.check_package(root, False)
+            package.write_bytes(base + b" kfs_auto.gdc")
+            apple.check_package(root, False)
+            with self.assertRaises(RuntimeError):
+                apple.check_package(root, True)
+            package.write_bytes(base.replace(b"OFL.txt", b""))
+            with self.assertRaises(RuntimeError):
+                apple.check_package(root, True)
 
     def test_report(self):
         with tempfile.TemporaryDirectory() as folder:

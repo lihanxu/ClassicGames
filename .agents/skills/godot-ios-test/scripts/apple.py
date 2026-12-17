@@ -40,6 +40,39 @@ def targets(mode):
     return found
 
 
+UNUSED_DESCRIPTIONS = ("NSCameraUsageDescription", "NSPhotoLibraryUsageDescription",
+                       "NSMicrophoneUsageDescription")
+
+
+def strip_empty_descriptions(path):
+    # Godot emits these placeholders even without camera, library or microphone features.
+    info = plistlib.loads(path.read_bytes())
+    empty = [k for k in UNUSED_DESCRIPTIONS if info.get(k) == ""]
+    if empty:
+        for key in empty:
+            del info[key]
+        path.write_bytes(plistlib.dumps(info, sort_keys=False))
+
+
+def check_package(app, play):
+    packages = list(app.glob("*.pck"))
+    if len(packages) != 1:
+        raise RuntimeError("未找到唯一的游戏资源包")
+    contents = packages[0].read_bytes()
+    automation = b"kfs_auto.gd" in contents
+    if automation == play:
+        raise RuntimeError("资源包自动操作脚本与所选模式不一致")
+    for resource in (b"assets/fonts/OFL.txt", b"MaShanZheng-Regular.ttf", b"hill_path.wav",
+                     b"breeze.wav", b"trial_progress.gd"):
+        if resource not in contents:
+            raise RuntimeError("资源包缺少 " + resource.decode())
+    if not (app / "PrivacyInfo.xcprivacy").is_file():
+        raise RuntimeError("缺少隐私清单")
+    info = plistlib.loads((app / "Info.plist").read_bytes())
+    if any(info.get(key) == "" for key in UNUSED_DESCRIPTIONS):
+        raise RuntimeError("仍有空白的权限说明")
+
+
 def build(a, temp, out, hidden, command, notes):
     sim = a.mode == "simulator"
     export = temp / "Export"
@@ -75,6 +108,7 @@ def build(a, temp, out, hidden, command, notes):
     name = "KungFuScholar" if sim else "功夫学家"
     command(hidden + ["--log-file", temp / "export.log", "--export-debug", "iOS",
                       export / (name + ".ipa")], out / "export.log", 240)
+    strip_empty_descriptions(export / name / (name + "-Info.plist"))
     sdk = "iphonesimulator" if sim else "iphoneos"
     destination = "generic/platform=iOS Simulator" if sim else "generic/platform=iOS"
     if sim and platform.machine() == "arm64" and simulator_library(export, name, a.compat_48):
@@ -92,6 +126,8 @@ def build(a, temp, out, hidden, command, notes):
     info = plistlib.loads((app / "Info.plist").read_bytes())
     if info["CFBundleIdentifier"] != bundle or info["DTPlatformName"] != sdk:
         raise RuntimeError("构建包与目标设备不匹配")
+    check_package(app, a.play)
+    notes.append("已检查字体与授权、音轨、存档脚本、隐私清单和自动操作模式。")
     if not sim:
         command(["codesign", "--verify", "--strict", app], out / "codesign.log")
     notes.append(f"已构建 {bundle} ({sdk})")
