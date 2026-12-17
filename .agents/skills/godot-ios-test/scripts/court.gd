@@ -312,6 +312,24 @@ func trial():
         finger(0, "move_right", false)
         await tick(6)
     check(scene.saved.count(true) == 3, "Three seals")
+    var foe = scene.puppet
+    await walk_to(scene.trial.puppet_x - 80)
+    check(foe.phase == foe.Phase.RAISE, "Puppet warning")
+    await shot("puppet")
+    for i in 90:
+        if foe.left < 0.35:
+            break
+        await tick(1)
+    finger(1,"jump",true)
+    await tick(4)
+    finger(1,"jump",false)
+    await tick(20)
+    await shot("sweep")
+    await tick(37)
+    check(foe.phase == foe.Phase.OPEN and player.health == 3, "Sweep dodged")
+    for i in 3:
+        await jab()
+    check(foe.hp == 0 and player.chain == 3 and scene.step == scene.Step.GUARD, "Three punch finish")
     await walk_to(scene.trial.boss_x - 80)
     await jab()
     check(scene.guardian.shield and scene.guardian.hp == 90, "Shield blocked")
@@ -339,8 +357,19 @@ func trial():
     finger(1,"jump",false)
     await tick(54)
     check(player.health == 3, "Dodged wave")
-    for i in 6:
+    for round_index in 3:
         await jab()
+        await jab()
+        if round_index < 2:
+            for i in 140:
+                if scene.guardian.warning >= 0.6:
+                    break
+                await tick(1)
+            finger(1, "jump", true)
+            await tick(4)
+            finger(1, "jump", false)
+            await tick(56)
+    check(player.health == 3, "Dodge repeated waves")
     check(scene.guardian.hp == 0, "Guardian defeated")
     await walk_to(scene.trial.finish - 325)
     await shot("gate")

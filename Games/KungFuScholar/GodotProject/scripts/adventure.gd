@@ -1,11 +1,12 @@
 extends "res://scripts/main.gd"
 
-enum Step { POST, TRAIL, GUARD, EXIT }
+enum Step { POST, TRAIL, PUPPET, GUARD, EXIT }
 const TrialDefinition := preload("res://scripts/trial_definition.gd")
 @export var trial: TrialDefinition
 const MENU := ["回到首页", "home"]
 
 var menu := preload("res://scripts/trial_menu.gd").new()
+var puppet := preload("res://scripts/puppet.gd").new()
 var guardian := preload("res://scripts/guardian.gd").new()
 var path := preload("res://scripts/trial_path.gd").new()
 var effects := preload("res://scripts/trial_audio.gd").new()
@@ -69,6 +70,15 @@ func _ready():
             effects.play("hit"))
     path.level = self
     add_child(path)
+    if trial.puppet_x > 0:
+        add_child(puppet)
+        puppet.position = Vector2(trial.puppet_x, 660)
+        puppet.windup.connect(func(): effects.play("warning"))
+        puppet.sweep.connect(_sweep)
+        puppet.blocked.connect(func(): _notify("等木偶收招，再出拳！", 0.65))
+        puppet.struck.connect(_puppet_hit)
+    else:
+        puppet.free()
     guardian.max_hp = trial.guard_hp
     add_child(guardian)
     guardian.reset()
@@ -153,13 +163,19 @@ func _action(action: String):
         "retry":
             attempts += 1
             player.health = player.max_health
-            player.position = Vector2(trial.trail_start if step == Step.TRAIL else trial.guard_start,660)
+            var spawn := trial.trail_start if step == Step.TRAIL else trial.guard_start
+            if step == Step.PUPPET:
+                puppet.reset()
+                spawn = trial.puppet_x - 480
+            player.position = Vector2(spawn,660)
+            player.reset_fight()
             player.velocity = Vector2.ZERO
             player.sprite.flip_h = false
             player.charged = false
             _show_charge(false)
             player.get_node("Camera2D").reset_smoothing()
             guardian.reset()
+            guard_combo = 0
             combo_left = 0
             combo_label.hide()
             pulse = -1
@@ -199,6 +215,11 @@ func _update_goal():
             var next := saved.find(false)
             var direction := "向左" if next >= 0 and player.position.x > trial.seals[next] + 55 else "向右"
             goal = "%s跑跳，越过滚轮收集字印    %d / %d" % [direction, saved.count(true), saved.size()]
+        Step.PUPPET:
+            ui.get_node("CourtTitle").text = "二    破阵"
+            goal = "靠近木偶，跳过横扫再出拳"
+            if puppet.phase == puppet.Phase.OPEN:
+                goal = "木偶收招了，快靠近连打！"
         Step.GUARD:
             ui.get_node("CourtTitle").text = "三    问武"
             goal = "向右挑战师父，点卷轴答题破盾" if guardian.shield else "靠近出拳，红光亮起时跳过地波"
@@ -211,6 +232,9 @@ func _update_goal():
     var danger := step == Step.GUARD and (guardian.warning > 0.45 or (pulse > 0 and pulse > player.position.x-60))
     if danger:
         hint.text = "快跳！躲开地波"
+    if step == Step.PUPPET and puppet.phase == puppet.Phase.RAISE:
+        danger = puppet.left <= 0.43
+        hint.text = "现在跳！" if danger else "看准地面红光，准备起跳"
     if hint.get_meta("danger", false) != danger:
         hint.set_meta("danger", danger)
         hint.add_theme_stylebox_override("normal", _style(Color("#ad3018") if danger else Color("#113933ed"),19,2))
@@ -227,10 +251,29 @@ func _control_clearance(center: Vector2) -> float:
 func wheel_x(index: int) -> float:
     return trial.seals[index] + trial.wheel_travel * sin(clock * (1.7 + index*0.5) + index * 2)
 
+func _sweep():
+    effects.play("wave")
+    if absf(player.position.x - puppet.position.x) <= puppet.REACH and player.position.y > 600:
+        _damage()
+
+func _puppet_hit(dealt: int):
+    effects.play("hit")
+    path.burst(puppet.position + Vector2(-40,-60),Color("#ffd76a"))
+    guard_combo = guard_combo + 1 if combo_left > 0 else 1
+    combo_left = 1.25
+    _on_streak_changed(guard_combo, combo_left)
+    _notify("击中木偶    -%d" % dealt, 0.45)
+    if puppet.hp == 0:
+        step = Step.GUARD
+        _notify("木偶停下了，前往擂台挑战师父", 1.6)
+
 func _damage():
     if immune > 0:
         return
     player.health -= 1
+    player.recoil(-1.0)
+    guard_combo = 0
+    combo_label.hide()
     hurt += 1
     effects.play("hurt")
     path.burst(player.position + Vector2(0,-65), Color("#ff6644"))
@@ -239,6 +282,8 @@ func _damage():
     if player.health <= 0:
         ui.hide()
         var tip := "红色预警出现后，起跳避开地波" if step == Step.GUARD else "按住方向，在滚轮前起跳"
+        if step == Step.PUPPET:
+            tip = "横扫结束后，贴近木偶连续出拳"
         menu.present("lost", "再试一次", "字印和已通过的试炼会保留", tip,
             [["本段重试","retry"], MENU])
 
@@ -309,8 +354,11 @@ func _physics_process(delta: float):
                 elif absf(player.position.x-wheel_x(i)) < 48 and player.position.y > 601:
                     _damage()
             if not saved.has(false):
-                step = Step.GUARD
-                _notify("字印集齐！点卷轴答题，向右破盾", 1.8)
+                step = Step.PUPPET if trial.puppet_x > 0 else Step.GUARD
+                _notify("字印集齐！前方有机关木偶" if step == Step.PUPPET else "字印集齐！点卷轴答题，向右破盾", 1.8)
+        Step.PUPPET:
+            player.position.x = minf(player.position.x, trial.puppet_x - 75)
+            puppet.tick(delta, player.position)
         Step.GUARD:
             player.position.x = minf(player.position.x,trial.boss_x-72)
             _guard_tick(delta)

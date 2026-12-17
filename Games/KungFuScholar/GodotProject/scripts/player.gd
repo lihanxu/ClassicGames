@@ -22,6 +22,48 @@ var _attack_buffer := 0.0
 var _jump_buffer := 0.0
 var _ledge_left := 0.0
 var charged := false
+var chain := 0
+var _chain_left := 0.0
+var _stun := 0.0
+var _push := 0.0
+var _swing := 0
+var _punch_frame := -1.0
+var _trail := 0.0
+
+func reset_fight() -> void:
+    _punch_frame = -1.0
+    _stun = 0
+    _push = 0
+    _attack_buffer = 0
+    _ledge_left = 0
+    _jump_buffer = 0
+    chain = 0
+    _chain_left = 0
+    _trail = 0
+    sprite.rotation = 0
+    sprite.speed_scale = 1
+    sprite.play(&"idle")
+    queue_redraw()
+
+func recoil(direction: float) -> void:
+    reset_fight()
+    _stun = 0.18
+    _push = direction * 260
+    sprite.play(&"fall")
+    sprite.rotation = direction * 0.24
+
+func _draw() -> void:
+    if _trail <= 0:
+        return
+    var facing := -1 if sprite.flip_h else 1
+    draw_set_transform(Vector2(26 * facing, -64), 0, Vector2(facing, 1))
+    var color := Color("#ffde83") if _swing == 3 else Color("#fff6cf")
+    color.a = _trail / 0.16
+    var start := [-0.75, -0.25, -1.22][_swing - 1] as float
+    draw_arc(Vector2.ZERO, 58, start, start+1.15, 18, color, 4 if _swing < 3 else 8, true)
+    if _swing == 3:
+        draw_arc(Vector2.ZERO, 69, start+0.22, start+1.32, 18, color, 3, true)
+
 
 func charge_punch() -> void:
     charged = true
@@ -41,6 +83,19 @@ func _notification(what: int) -> void:
         _attack_buffer = 0
 
 func _physics_process(delta: float) -> void:
+    if _trail > 0:
+        _trail = maxf(0, _trail - delta)
+        queue_redraw()
+    _chain_left = maxf(0, _chain_left - delta)
+    if _chain_left <= 0:
+        chain = 0
+    if _stun > 0:
+        _stun = maxf(0, _stun - delta)
+        sprite.rotation = signf(_push) * _stun * 1.33
+        velocity.x = _push * _stun / 0.18
+        velocity.y += gravity * delta
+        move_and_slide()
+        return
     var skill := Input.is_action_just_pressed("skill")
     if skill and not charged:
         skill_requested.emit()
@@ -70,7 +125,7 @@ func _physics_process(delta: float) -> void:
     _attack_buffer = maxf(0.0, _attack_buffer - delta)
     if Input.is_action_just_pressed("attack") or skill:
         _attack_buffer = 0.18
-    _update_animation()
+    _update_animation(delta)
     if sprite.animation == &"attack" and not _hit_this_punch and sprite.frame in [2, 3]:
         _check_punch()
 
@@ -84,19 +139,33 @@ func _check_punch() -> void:
     if target.has_method("take_hit"):
         _hit_this_punch = true
         var amount := punch_damage * POWER_FACTOR if charged else punch_damage
-        if target.take_hit(amount, facing, charged) and charged:
-            charged = false
-            charge_changed.emit(false)
+        if target.take_hit(amount, facing, charged):
+            chain = _swing
+            _chain_left = 0.86
+            _trail = 0.16
+            queue_redraw()
+            if charged:
+                charged = false
+                charge_changed.emit(false)
 
-func _update_animation() -> void:
-    if sprite.animation == &"attack" and sprite.is_playing():
-        return
+func _update_animation(delta: float) -> void:
+    # Step punch poses on the physics clock. Skipped renders cannot skip active hits.
+    if _punch_frame >= 0:
+        _punch_frame += delta * sprite.sprite_frames.get_animation_speed(&"attack") * sprite.speed_scale
+        if _punch_frame + 0.0001 < sprite.sprite_frames.get_frame_count(&"attack"):
+            sprite.frame = floori(_punch_frame + 0.0001)
+            return
+        _punch_frame = -1
     sprite.speed_scale = 1.0
     if _attack_buffer > 0.0:
         _attack_buffer = 0.0
         _hit_this_punch = false
+        _swing = chain % 3 + 1
+        sprite.speed_scale = [1.0, 1.25, 1.08][_swing - 1]
         sprite.stop()
         sprite.play(&"attack")
+        sprite.pause()
+        _punch_frame = 0.0
     elif not is_on_floor():
         # Non-looping poses hold their last frame until the next phase.
         var phase := &"jump" if velocity.y < 0.0 else &"fall"

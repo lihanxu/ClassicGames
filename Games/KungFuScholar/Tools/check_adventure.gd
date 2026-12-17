@@ -99,8 +99,37 @@ func run() -> void:
         touch(0,"move_right",false)
         await tick(5)
     print("Collected: ",game.saved," hp=",player.health)
-    check(game.step == game.Step.GUARD and game.saved.count(true) == 3,"All seals")
-    await walk(4271)
+    check(game.step == game.Step.PUPPET and game.saved.count(true) == 3, "All seals")
+    await walk(game.trial.puppet_x - 80)
+    var foe = game.puppet
+    var before := player.position.x
+    check(foe.phase == foe.Phase.RAISE and player.health == 3, "Approach gives warning")
+    await punch()
+    check(foe.hp == 30, "Protected until recovery")
+    await tick(13)
+    check(player.health == 2 and player.position.x < before - 10, "Sweep knocks back once")
+    game._damage()
+    check(player.health == 2, "No damage during protection")
+    await tick(110)
+    game._damage()
+    await tick(96)
+    game._damage()
+    check(paused and game.menu.mode == "lost", "Puppet loss")
+    await option(game.menu.buttons[0])
+    check(player.health == 3 and game.saved.count(true) == 3 and foe.phase == foe.Phase.WAIT, "Safe arena retry")
+    await walk(game.trial.puppet_x - 80)
+    for i in 80:
+        if foe.phase == foe.Phase.RAISE and foe.left < 0.35:
+            break
+        await tick(1)
+    await press(KEY_SPACE)
+    await tick(58)
+    check(player.health == 3 and foe.phase == foe.Phase.OPEN, "Dodge sweep")
+    for i in 3:
+        await punch()
+        check(player.chain == i+1, "Chain stage " + str(i+1))
+    check(game.step == game.Step.GUARD and foe.hp == 0 and not foe.visible, "Puppet defeated")
+    await walk(game.trial.boss_x - 80)
     check(is_equal_approx(skill_key.modulate.a, 1.0), "Restore skill contrast")
     await punch()
     check(game.guardian.shield and game.guardian.hp == 90,"Shield blocks jab")
@@ -117,8 +146,17 @@ func run() -> void:
     await press(KEY_SPACE)
     await tick(58)
     check(player.health==3,"Dodged ground wave")
-    for i in 6:
+    for round_index in 3:
         await punch()
+        await punch()
+        if round_index < 2:
+            for i in 140:
+                if game.guardian.warning >= 0.6:
+                    break
+                await tick(1)
+            await press(KEY_SPACE)
+            await tick(56)
+    check(player.health == 3, "Dodge repeated waves")
     print("Guardian: ",game.guardian.hp," hp=",player.health)
     check(game.step == game.Step.EXIT,"Guardian defeated")
     await walk(game.trial.finish+5)

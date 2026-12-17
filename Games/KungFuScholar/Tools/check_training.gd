@@ -86,6 +86,8 @@ func run() -> void:
         await tick(22)
     check(dummy.durability == 30 and dummy.combo == 2, "Buffered follow-up")
     await tick(16)
+    # Suppress the rendered sprite clock during the final chain.
+    sprite.set_process_internal(false)
     for i in 3:
         await jab()
     check(dummy.durability == 0 and counter.text == "5 连击", "Five-hit streak")

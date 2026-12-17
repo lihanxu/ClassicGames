@@ -16,6 +16,7 @@ extends Resource
 @export var trail_start: float
 @export var seal_text: String
 @export var seals: PackedFloat32Array
+@export var puppet_x := 0.0
 @export var guard_start: float
 @export var boss_x: float
 @export var finish: float
@@ -32,7 +33,7 @@ func post_limit() -> float:
     return trail_start - 50
 
 func trail_limit() -> float:
-    return guard_start - 270
+    return puppet_x - 1030 if puppet_x > 0 else guard_start - 270
 
 func validate() -> String:
     if not String(id).is_valid_identifier():
@@ -53,6 +54,8 @@ func validate() -> String:
         if not is_finite(x) or x - previous < 380:
             return "字印须向右排列，并为助跑和落地留足距离"
         previous = x
+    if puppet_x != 0 and (puppet_x <= post_x or guard_start - puppet_x < 520):
+        return "木偶与守关检查点之间至少留 520"
     if trail_limit() - previous < 210 or boss_x - guard_start < 400:
         return "集印出口或守关检查点过近"
     if finish - boss_x < 420 or length - finish < 240 or length <= 3200:
