@@ -73,11 +73,8 @@ func _ready() -> void:
         settings.add_theme_stylebox_override(state, box)
     card.add_child(settings)
     info = settings.duplicate(0) as Button
-    info.icon = null
-    info.text = "i"
+    info.icon = preload("res://assets/controls/info.svg")
     info.accessibility_name = "隐私说明与许可"
-    info.add_theme_font_size_override("font_size", 31)
-    info.add_theme_color_override("font_color", CREAM)
     info.position.x = 44
     info.pressed.connect(guide.select.bind(0))
     card.add_child(info)

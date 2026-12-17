@@ -6,6 +6,7 @@ const CASES := [
     [Vector2i(2622, 1206), Rect2i(186, 0, 2250, 1146)],
     [Vector2i(2868, 1320), Rect2i(192, 0, 2484, 1257)],
     [Vector2i(2436, 1125), Rect2i(132, 0, 2304, 1062)],
+    [Vector2i(2436, 1125), Rect2i(0, 0, 2304, 1062)],
     [Vector2i(2048, 1536), Rect2i(0, 0, 2048, 1496)],
     [Vector2i(1280, 720), Rect2i(0, 0, 1280, 720)],
 ]
@@ -94,6 +95,7 @@ func check_pad() -> void:
     await tick(60)
 
 func run() -> void:
+    check(ProjectSettings.get_setting("display/window/handheld/orientation") == DisplayServer.SCREEN_SENSOR_LANDSCAPE, "Both landscape orientations enabled")
     change_scene_to_file("res://scenes/main/main.tscn")
     await scene_changed
     player = current_scene.get_node("Player")
@@ -142,6 +144,23 @@ func run() -> void:
         check(not paused, "Return after resize")
         await check_pad()
         await check_court()
-        player.position.x = 640
+        # Sweep the longer adventure camera range as well as the training court.
+        var trial = preload("res://data/trials/bamboo.tres")
+        var valley: Sprite2D = current_scene.get_node("BambooCourt/Dawn/Valley")
+        var camera: Camera2D = player.get_node("Camera2D")
+        var previous: int = current_scene.court_width
+        current_scene.court_width = trial.length
+        current_scene._apply_layout(view, rect)
+        for point in [trial.finish - 325, trial.finish, trial.length - 30]:
+            player.position = Vector2(point, 660)
+            camera.reset_smoothing()
+            camera.force_update_scroll()
+            await tick(2)
+            var sky := valley.get_global_transform_with_canvas() * valley.get_rect()
+            check(sky.position.x <= 0 and sky.end.x >= view.x, "Gate background %s at %s on %s" % [sky, point, pixels])
+        current_scene.court_width = previous
+        player.position = Vector2(640, 660)
+        player.velocity = Vector2.ZERO
+        current_scene._apply_layout(view, rect)
     print("Fullscreen checks: ", "FAILED" if failed else "PASS")
     quit(1 if failed else 0)

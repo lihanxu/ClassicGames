@@ -81,6 +81,10 @@ func select(index: int):
     for i in tabs.size():
         for state in ["normal", "hover", "pressed"]:
             tabs[i].get_theme_stylebox(state).bg_color = RED if i == index else INK
+    if index == 2:
+        copy.add_theme_font_override("normal_font", ThemeDB.fallback_font)
+    else:
+        copy.remove_theme_font_override("normal_font")
     copy.add_theme_font_size_override("normal_font_size", 21 if index == 2 else 24)
     copy.text = _licenses() if index == 2 else (PRIVACY if index == 0 else CREDITS)
     copy.get_v_scroll_bar().value = 0

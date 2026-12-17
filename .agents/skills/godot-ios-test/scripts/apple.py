@@ -18,6 +18,14 @@ def xcrun(*args, timeout=90):
     return subprocess.check_output(["xcrun", *args], text=True, timeout=timeout).strip()
 
 
+def check_landscape(info):
+    key = "UISupportedInterfaceOrientations"
+    expected = {"UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"}
+    for variant in (key, key + "~ipad", key + "~iphone"):
+        if set(info.get(variant, info.get(key, []))) != expected:
+            raise RuntimeError("横屏方向声明不符合预期 " + variant)
+
+
 def targets(mode):
     found = {}
     if mode == "simulator":
@@ -26,7 +34,7 @@ def targets(mode):
             if ".iOS-" not in os_id:
                 continue
             for d in devices:
-                if "iPhone" in d.get("deviceTypeIdentifier", ""):
+                if any(model in d.get("deviceTypeIdentifier", "") for model in ("iPhone", "iPad")):
                     found[d["udid"]] = (d["name"] + " " + os_id.split(".")[-1], d["state"])
     else:
         with tempfile.TemporaryDirectory() as dest:
@@ -107,7 +115,8 @@ def build(a, temp, out, hidden, command, notes):
             raise RuntimeError("导出设置缺失 " + key)
     preset.write_text(config)
     name = "KungFuScholar" if sim else "功夫学家"
-    export_mode = "--export-release" if a.archive else "--export-debug"
+    release = a.archive or (a.soak_seconds and not sim)
+    export_mode = "--export-release" if release else "--export-debug"
     command(hidden + ["--log-file", temp / "export.log", export_mode, "iOS",
                       export / (name + ".ipa")], out / "export.log", 240)
     strip_empty_descriptions(export / name / (name + "-Info.plist"))
@@ -121,23 +130,26 @@ def build(a, temp, out, hidden, command, notes):
         destination = "platform=iOS,id=" + a.target
     derived = temp / "Build"
     archive = out / "KungFuScholar.xcarchive"
-    configuration = "Release" if a.archive else "Debug"
+    configuration = "Release" if release else "Debug"
     # Archive locally with the existing development team. Distribution signing
     # belongs to a separate export, never performed by this runner.
-    action = ["CODE_SIGN_IDENTITY=Apple Development", "-archivePath", archive, "archive"] if a.archive else ["build"]
+    action = ["-archivePath", archive, "archive"] if a.archive else ["build"]
+    if release:
+        action.insert(0, "CODE_SIGN_IDENTITY=Apple Development")
     command(["xcodebuild", "-quiet", "-project", export / (name + ".xcodeproj"), "-scheme", name,
              "-configuration", configuration, "-sdk", sdk, "-destination", destination,
              "-derivedDataPath", derived, "ARCHS=" + (platform.machine() if sim else "arm64"),
              *action], out / "xcode.log", 600)
-    products = archive / "Products/Applications" if a.archive else derived / "Build/Products" / ("Debug-" + sdk)
+    products = archive / "Products/Applications" if a.archive else derived / "Build/Products" / (configuration + "-" + sdk)
     app = products / (name + ".app")
     info = plistlib.loads((app / "Info.plist").read_bytes())
     if info["CFBundleIdentifier"] != bundle or info["DTPlatformName"] != sdk:
         raise RuntimeError("构建包与目标设备不匹配")
+    check_landscape(info)
     check_package(app, a.play)
     notes.append("已检查字体与授权、音轨、存档脚本、隐私清单和自动操作模式。")
     if not sim:
-        command(["codesign", "--verify", "--strict", app], out / "codesign.log")
+        command(["codesign", "--verify", "--deep", "--strict", app], out / "codesign.log")
     if a.archive:
         manifest = plistlib.loads((app / "PrivacyInfo.xcprivacy").read_bytes())
         if manifest.get("NSPrivacyTracking") or manifest.get("NSPrivacyTrackingDomains"):
@@ -163,16 +175,16 @@ def finished(path):
     return path.is_file() and any(x.startswith("DONE failures=") for x in path.read_text().splitlines())
 
 
-def collect_device(target, bundle, run, results):
+def collect_device(target, bundle, run, results, seconds):
     source = "Documents/" + run
     def fetch(remote, local):
         xcrun("devicectl", "device", "copy", "from", "--device", target, "--domain-type",
               "appDataContainer", "--domain-identifier", bundle, "--source", remote,
               "--destination", local, "--timeout", "45")
     with tempfile.TemporaryDirectory() as tmp:
-        deadline = time.monotonic() + 120
-        for attempt in range(40):
-            time.sleep(6 if attempt == 0 else 2)
+        deadline = time.monotonic() + seconds + 150
+        for attempt in range(60 + seconds // 12):
+            time.sleep(6 if attempt == 0 else (12 if seconds else 2))
             log = Path(tmp) / str(attempt)
             if time.monotonic() > deadline:
                 break
@@ -200,7 +212,7 @@ def deploy(a, app, bundle, run, results, notes):
         xcrun("devicectl", "device", "install", "app", "--device", target, app, "--timeout", "90", timeout=100)
         xcrun("devicectl", "device", "process", "launch", "--device", target, bundle, "--timeout", "25")
         if not a.play:
-            collect_device(target, bundle, run, results)
+            collect_device(target, bundle, run, results, a.soak_seconds or 0)
         return
 
     boot = state == "Shutdown"
@@ -223,7 +235,7 @@ def deploy(a, app, bundle, run, results, notes):
             return
         container = Path(xcrun("simctl", "get_app_container", target, bundle, "data"))
         folder = container / "Documents" / run
-        deadline = time.monotonic() + 450
+        deadline = time.monotonic() + 450 + (a.soak_seconds or 0)
         while time.monotonic() < deadline and not finished(folder / "report.txt"):
             time.sleep(1)
         shutil.copytree(folder, results)

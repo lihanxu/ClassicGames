@@ -46,7 +46,12 @@ def arguments():
     p.add_argument("--build-only", action="store_true", help="只验证 iOS 编译，不安装，结束后释放副本")
     p.add_argument("--save-app", action="store_true", help="保留无自动操作的模拟器体验包 ZIP")
     p.add_argument("--play", action="store_true", help="直接体验，不注入自动操作，不截图")
+    p.add_argument("--soak-seconds", type=int, help="循环首关并测渲染帧间隔，60 到 1800 秒。无窗口仅预演两轮。")
     a = p.parse_args()
+    if a.soak_seconds is not None:
+        if (a.mode not in ("headless", "simulator", "device") or a.play or a.suite != "trial"
+                or not 60 <= a.soak_seconds <= 1800):
+            p.error("耐久测试仅支持 --suite trial，60 到 1800 秒，不能与 --play 同用")
     ios = a.mode in ("device", "simulator")
     if a.archive and not (a.mode == "device" and a.build_only and a.play and not a.target):
         p.error("--archive 仅用于 device --build-only --play，不能指定设备")
@@ -117,8 +122,45 @@ def validate(folder, run, suite, rendered):
     return sum(x.startswith("PASS ") for x in log)
 
 
-def inject(game, run, suite):
+def endurance_metrics(folder, seconds, rendered):
+    lines = (folder / "report.txt").read_text().splitlines()
+    laps = [list(map(int, x.split()[1:])) for x in lines if x.startswith("LAP ")]
+    if not laps or [row[0] for row in laps] != list(range(1, len(laps) + 1)):
+        raise RuntimeError("缺少连续的首关记录")
+    # The independent ferry demo runs once after the last primary-route lap.
+    required = REQUIRED["trial"]
+    start = 0
+    for lap, elapsed in laps:
+        end = lines.index(f"LAP {lap} {elapsed}", start)
+        for marker in required[:required.index("Fresh replay") + 1]:
+            if "PASS " + marker not in lines[start:end]:
+                raise RuntimeError(f"首关第 {lap} 轮缺少记录 " + marker)
+        start = end + 1
+    if not rendered:
+        if len(laps) != 2:
+            raise RuntimeError("未完成两轮预跑")
+        return
+    samples = [x.split()[1:] for x in lines if x.startswith("SAMPLE ")]
+    duration = laps[-1][1]
+    last = frames = worst = 0
+    location = ""
+    for end, interval, count, slow, segment in samples:
+        end, interval, count, slow = map(int, (end, interval, count, slow))
+        if interval < 1000 or end != last + interval or count < 1 or not 0 < slow <= interval:
+            raise RuntimeError("帧间隔采样不连续")
+        last = end
+        frames += count
+        if slow > worst:
+            worst, location = slow, f"{end / 1000:.1f}s 附近 {segment}"
+    if duration < seconds * 1000 or not last or not 0 <= duration - last < 1000:
+        raise RuntimeError("运行时长或采样覆盖不足")
+    return (f"完成 {len(laps)} 轮，耗时 {duration / 1000:.1f} 秒，采样区间平均 {frames * 1000 / last:.1f} 帧/秒，"
+            f"最长游戏帧间隔 {worst} 毫秒（{location}）。仅含自动静音场景，需另测内存、温升及音频。")
+
+
+def inject(game, run, suite, seconds=None):
     script = (HERE / "court.gd").read_text().replace("@RUN@", run).replace("@SUITE@", suite)
+    script = script.replace("@SECONDS@", str(seconds or 0))
     path = game / "kfs_auto.gd"
     config = game / "project.godot"
     content = config.read_text()
@@ -167,11 +209,14 @@ def execute(a, temp, out, run, notes):
             if marker not in output.splitlines():
                 raise RuntimeError("缺少成功标记 " + marker)
             notes.append(marker)
-        inject(game, run, a.suite)
+        inject(game, run, a.suite, a.soak_seconds)
         dry = out / "dry"
-        command(hidden + ["--fixed-fps", "60", "--quit-after", "5400", "--log-file", temp / "dry.log"],
+        command(hidden + ["--fixed-fps", "60", "--quit-after", "12000" if a.soak_seconds else "5400", "--log-file", temp / "dry.log"],
                 out / "dry.log", env=dict(os.environ, KFS_OUTPUT=str(dry)))
         total = validate(dry, run, a.suite, False)
+        if a.soak_seconds:
+            endurance_metrics(dry, a.soak_seconds, False)
+            notes.append("无窗口耐久预演通过两轮，未计真实时长。")
         notes.append(f"无窗口场景预跑通过 {total} 项，无渲染截图。")
     if a.mode == "headless":
         return "PASS"
@@ -197,7 +242,10 @@ def execute(a, temp, out, run, notes):
         deploy(a, app, bundle, run, results, notes)
         if a.play:
             return "LAUNCHED"
-    total = validate(results, run, a.suite, True)
+    total = validate(results, run, a.suite, not a.soak_seconds)
+    if a.soak_seconds:
+        notes.append(endurance_metrics(results, a.soak_seconds, True))
+        return "PASS"
     notes.append(f"游戏内自动验证通过 {total} 项，含截图保存。请另行目检画面。")
     return "PASS"
 

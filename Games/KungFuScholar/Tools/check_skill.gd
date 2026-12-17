@@ -34,6 +34,12 @@ func answer(by_touch: bool) -> void:
     var index := answer_index()
     check(index >= 0, "Correct continuation is available")
     var poem: Array = scroll.VERSES[scroll.verse]
+    var options := {}
+    for option in scroll.choices:
+        var words: String = option.text.substr(1).strip_edges()
+        check(words.length() == 5 and not options.has(words), "Distinct five-character choices")
+        options[words] = true
+    check(options.size() == 3 and options.has(poem[3]), "Exactly one matching answer")
     if by_touch:
         await tap(scroll.choices[index])
     else:
@@ -56,7 +62,10 @@ func run() -> void:
     badge = current_scene.ui.get_node("Charge")
     await tick(5)
     check_font("诗补全诗句返回技拳唐123")
+    var titles := {}
     for poem in scroll.VERSES:
+        check(not titles.has(poem[0]), "Unambiguous title for saved review")
+        titles[poem[0]] = true
         for text in poem:
             check_font(text)
     touch(0, "move_right", true)

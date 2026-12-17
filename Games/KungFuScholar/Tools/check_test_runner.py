@@ -1,6 +1,7 @@
 """Exercise the skill's launch guards and report checks without booting a device."""
 from pathlib import Path
 import plistlib
+import json
 import sys
 import tempfile
 import unittest
@@ -43,6 +44,19 @@ class RunnerTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     self.parse(*args, "--archive")
 
+    def test_landscape_and_simulators(self):
+        devices = [{"udid": kind, "name": kind, "deviceTypeIdentifier": "com.apple." + kind,
+                    "state": "Shutdown"} for kind in ("iPhone", "iPad", "Watch")]
+        listing = {"devices": {"com.apple.iOS-27-2": devices}}
+        with patch.object(apple, "xcrun", return_value=json.dumps(listing)):
+            self.assertEqual(set(apple.targets("simulator")), {"iPhone", "iPad"})
+        both = ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+        apple.check_landscape({"UISupportedInterfaceOrientations": both})
+        for broken in ({}, {"UISupportedInterfaceOrientations": both[:1]},
+                       {"UISupportedInterfaceOrientations": both, "UISupportedInterfaceOrientations~ipad": both[1:]}):
+            with self.assertRaises(RuntimeError):
+                apple.check_landscape(broken)
+
     def test_busy_simulator(self):
         args = self.parse("simulator", "--target", "fake")
         with patch.object(apple, "targets", return_value={"fake": ("test","Booted")}), \
@@ -50,6 +64,33 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 apple.deploy(args, None, "app", "case", None, [])
             command.assert_not_called()
+
+    def test_endurance_scope(self):
+        args = ("--suite", "trial", "--soak-seconds", "1800")
+        self.assertEqual(self.parse("device", "--build-only", *args).soak_seconds, 1800)
+        with redirect_stderr(StringIO()):
+            for case in (("device", "--target", "fake", *args),
+                         ("window", "--confirmed", *args), ("headless", "--soak-seconds", "60"),
+                         ("headless", "--suite", "trial", "--soak-seconds", "1801"),
+                         ("device", "--build-only", "--play", *args)):
+                with self.assertRaises(SystemExit):
+                    self.parse(*case)
+
+    def test_endurance_metrics(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            log = path / "report.txt"
+            markers = run.REQUIRED["trial"]
+            trial = ["PASS " + x for x in markers[:markers.index("Fresh replay") + 1]]
+            samples = [f"SAMPLE {sec*1000} 1000 60 18 gate" for sec in range(1, 61)]
+            lines = samples + trial + ["LAP 1 60020"]
+            log.write_text("\n".join(lines))
+            self.assertIn("60.0 帧", run.endurance_metrics(path, 60, True))
+            for invalid in (lines[1:], lines[:-1], lines[:-1] + ["LAP 1 59990"],
+                            lines + ["LAP 2 60040"]):
+                log.write_text("\n".join(invalid))
+                with self.assertRaises(RuntimeError):
+                    run.endurance_metrics(path, 60, True)
 
     def test_package_modes(self):
         with tempfile.TemporaryDirectory() as folder:

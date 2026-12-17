@@ -10,6 +10,65 @@ var player: CharacterBody2D
 var post: Node
 var rendered := false
 
+# Used only in the temporary automated build. Never sample an actual player's session.
+const SOAK_SECONDS := @SECONDS@
+var started_ms := 0
+var sample_ms := 0
+var previous_ms := 0
+var longest_ms := 0
+var frames := 0
+var segment := "start"
+
+func _process(_delta):
+    if not rendered or started_ms == 0:
+        return
+    var now := Time.get_ticks_msec()
+    frames += 1
+    longest_ms = maxi(longest_ms, now - previous_ms)
+    previous_ms = now
+    if now - sample_ms >= 1000:
+        record("SAMPLE %d %d %d %d %s" % [now - started_ms, now - sample_ms, frames, longest_ms, segment])
+        frames = 0
+        longest_ms = 0
+        sample_ms = now
+
+func _notification(what):
+    if started_ms and what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+        check(false, "Endurance interrupted")
+
+func endurance():
+    var tree := get_tree()
+    var rounds := 0
+    started_ms = Time.get_ticks_msec()
+    previous_ms = started_ms
+    sample_ms = started_ms
+    while errors == 0:
+        await trial()
+        rounds += 1
+        var elapsed := Time.get_ticks_msec() - started_ms
+        var complete := elapsed >= SOAK_SECONDS * 1000 if rendered else rounds >= 2
+        if rendered and complete and not errors:
+            # The last physics frame can precede delivery of the matching frame sample.
+            while sample_ms - started_ms < elapsed and not errors:
+                await tree.process_frame
+            elapsed = sample_ms - started_ms
+        record("LAP %d %d" % [rounds, elapsed])
+        if errors or complete:
+            break
+        # Clear only the scratch save owned by this test, before loading a new first run.
+        var temp: String = tree.get_meta("test_profile")
+        if not temp.begins_with("user://test_"):
+            check(false, "Expected isolated profile")
+            break
+        tree.paused = false
+        var game := tree.current_scene
+        tree.remove_meta(game.trial.best_key())
+        tree.change_scene_to_file("res://scenes/main/adventure.tscn")
+        preload("res://scripts/trial_progress.gd")._clean_test(temp)
+        await tree.scene_changed
+        await tick(30)
+    started_ms = 0
+
 func _ready():
     process_mode = Node.PROCESS_MODE_ALWAYS
     rendered = DisplayServer.get_name() != "headless"
@@ -53,7 +112,8 @@ func finger(index: int, action: String, down: bool):
 
 func shot(id: String):
     record("%s position=%s durability=%d combo=%d" % [id, player.position, post.durability, post.combo])
-    if not rendered:
+    segment = id
+    if not rendered or SOAK_SECONDS:
         return
     await RenderingServer.frame_post_draw
     var image := get_viewport().get_texture().get_image()
@@ -61,6 +121,15 @@ func shot(id: String):
         check(false, "Empty capture " + id)
         return
     check(image.get_size() == DisplayServer.window_get_size(), "Framebuffer " + str(image.get_size()))
+    if id == "gate":
+        var clear: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color")
+        var uncovered := 0
+        for x in range(0, image.get_width(), 12):
+            for y in range(0, image.get_height() / 2, 12):
+                var pixel := image.get_pixel(x, y)
+                if absf(pixel.r - clear.r) < 0.006 and absf(pixel.g - clear.g) < 0.006 and absf(pixel.b - clear.b) < 0.006:
+                    uncovered += 1
+        check(uncovered < 20, "Valley covers gate")
     if id.begins_with("edge"):
         var covered := true
         for x in range(0, image.get_width(), 5):
@@ -551,7 +620,10 @@ func run():
     record("RUN %s %s" % [RUN, SUITE])
     record("Godot %s | %s %s | %s | %s" % [Engine.get_version_info().string, OS.get_name(), OS.get_version(), OS.get_model_name(), RenderingServer.get_video_adapter_name()])
     if SUITE in ["trial", "all"]:
-        await trial()
+        if SOAK_SECONDS:
+            await endurance()
+        else:
+            await trial()
         await ferry_demo()
     await practice()
     if rendered:
