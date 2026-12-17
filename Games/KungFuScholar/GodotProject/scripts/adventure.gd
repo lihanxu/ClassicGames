@@ -64,7 +64,7 @@ func _ready():
     player.z_index = 1
     guardian.position = Vector2(BOSS_X,660)
     guardian.struck.connect(_on_guard_hit)
-    guardian.blocked.connect(func(): _notify("灵盾挡住了！点技答题，再出拳"))
+    guardian.blocked.connect(func(): _notify("灵盾挡住了！点卷轴答题，再出拳"))
     $HUD.add_child(menu)
     menu.selected.connect(_action)
     _build_status()
@@ -88,26 +88,33 @@ func _build_status():
     lives = _label(ui, "", Rect2(28, 90, 174, 46), 24)
     lives.add_theme_stylebox_override("normal", _style(Color("#933517ed"), 12))
     pause_button = Button.new()
-    pause_button.text = "暂停"
+    pause_button.accessibility_name = "暂停"
+    pause_button.expand_icon = true
+    pause_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    pause_button.icon = preload("res://assets/controls/pause.svg")
     pause_button.position = Vector2(-152, 24)
     pause_button.size = Vector2(124,64)
     pause_button.focus_mode = Control.FOCUS_NONE
-    pause_button.add_theme_font_size_override("font_size", 27)
-    pause_button.add_theme_color_override("font_color", Color("#fff0c8"))
-    for state in ["normal","pressed","hover"]:
-        pause_button.add_theme_stylebox_override(state, _style(Color("#103833ed"),14))
+    for state in ["normal", "pressed", "hover"]:
+        var style := _style(Color("#218779") if state == "pressed" else Color("#103833ed"), 32, 2)
+        style.set_content_margin_all(11)
+        pause_button.add_theme_stylebox_override(state, style)
     ui.add_child(pause_button)
     pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT, true)
     pause_button.pressed.connect(_action.bind("pause"))
     sound_button = pause_button.duplicate(0) as Button
-    sound_button.text = "静音" if effects.muted else "音效"
+    _update_sound_icon()
     ui.add_child(sound_button)
     sound_button.position = pause_button.position - Vector2(137,0)
     sound_button.pressed.connect(func():
         effects.toggle()
-        sound_button.text = "静音" if effects.muted else "音效")
+        _update_sound_icon())
     combo_label.position.y = 105
     _update_goal()
+
+func _update_sound_icon():
+    sound_button.icon = preload("res://assets/controls/muted.svg") if effects.muted else preload("res://assets/controls/sound.svg")
+    sound_button.accessibility_name = "开启音效" if effects.muted else "关闭音效"
 
 func _home():
     ui.hide()
@@ -168,9 +175,9 @@ func _update_goal():
     match step:
         Step.POST:
             ui.get_node("CourtTitle").text = "一    破桩"
-            goal = "向右靠近木桩，按攻连续出拳"
+            goal = "靠近木桩，连点红色拳头"
             if OS.has_feature("mobile") and player.position.x < training_dummy.position.x - 125:
-                goal = "向右推摇杆，靠近木桩后连点攻"
+                goal = "向右推摇杆，靠近木桩后连点拳头"
             if player.position.x > training_dummy.position.x:
                 goal = "向左转身，击破木桩才能前进"
         Step.TRAIL:
@@ -180,9 +187,9 @@ func _update_goal():
             goal = "%s跑跳，越过滚轮收集字印    %d / 3" % [direction, saved.count(true)]
         Step.GUARD:
             ui.get_node("CourtTitle").text = "三    问武"
-            goal = "向右挑战师父，点技答题破盾" if guardian.shield else "靠近出拳，红光亮起时跳过地波"
+            goal = "向右挑战师父，点卷轴答题破盾" if guardian.shield else "靠近出拳，红光亮起时跳过地波"
             if player.charged:
-                goal = "靠近师父，点攻使出竹影拳"
+                goal = "靠近师父，点拳头使出竹影拳"
         Step.EXIT:
             ui.get_node("CourtTitle").text = "试炼完成"
             goal = "向右走进山门"
@@ -289,7 +296,7 @@ func _physics_process(delta: float):
                     _damage()
             if not saved.has(false):
                 step = Step.GUARD
-                _notify("集齐三印！点技答题，向右破盾", 1.8)
+                _notify("集齐三印！点卷轴答题，向右破盾", 1.8)
         Step.GUARD:
             player.position.x = minf(player.position.x,BOSS_X-72)
             _guard_tick(delta)

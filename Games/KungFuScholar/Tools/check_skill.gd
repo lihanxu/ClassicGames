@@ -44,7 +44,8 @@ func answer(by_touch: bool) -> void:
     check(paused and not player.charged, "Cannot skip reward")
     await tick(73)
     check(player.charged and badge.visible and not paused and not scroll.visible, "Charge granted once")
-    check(current_scene.ui.get_node("skill").text == "拳", "Ready button")
+    var skill: Button = current_scene.ui.get_node("skill")
+    check(skill.icon == preload("res://assets/controls/fist.svg") and skill.text.is_empty(), "Charged fist")
 
 func run() -> void:
     change_scene_to_file("res://scenes/main/main.tscn")
@@ -88,6 +89,7 @@ func run() -> void:
     touch(1, "skill", false)
     await tick(12)
     check(not player.charged and not badge.visible and dummy.durability == 20 and dummy.combo == 1, "Powered punch")
+    check(current_scene.ui.get_node("skill").icon == preload("res://assets/controls/scroll.svg"), "Scroll returns after hit")
     check(dummy.get_node("Impact")._powered and dummy.damage.text == "-30", "Powered impact")
     await tick(20)
     await press(KEY_J)

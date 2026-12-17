@@ -44,8 +44,10 @@ func run() -> void:
     await tick(10)
     check(not paused and game.started,"Start")
     check(not game.sound_button.get_global_rect().intersects(game.pause_button.get_global_rect()),"HUD button spacing")
+    check(game.pause_button.text.is_empty() and game.pause_button.icon == preload("res://assets/controls/pause.svg"), "Pause icon")
+    check(game.sound_button.text.is_empty() and game.sound_button.icon == preload("res://assets/controls/sound.svg"), "Sound icon")
     await option(game.sound_button)
-    check(game.effects.muted, "Mute")
+    check(game.effects.muted and game.sound_button.icon == preload("res://assets/controls/muted.svg"), "Mute icon")
     await option(game.pause_button)
     var elapsed: float = game.elapsed
     await tick(70)

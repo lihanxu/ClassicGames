@@ -104,7 +104,7 @@ func _create_touch_hud() -> void:
 	combo_label.add_theme_stylebox_override("normal", _style(Color("#942e1df2"), 12, 2))
 	combo_label.pivot_offset = combo_label.size * 0.5
 	combo_label.hide()
-	charge_label = _label(ui, "竹影拳已蓄力，点攻出拳", Rect2(-164, 24, 328, 56), 25)
+	charge_label = _label(ui, "竹影拳已蓄力，点拳头", Rect2(-164, 24, 328, 56), 25)
 	charge_label.name = "Charge"
 	charge_label.set_anchors_preset(Control.PRESET_CENTER_TOP, true)
 	charge_label.add_theme_stylebox_override("normal", _style(Color("#105547f5"), 12, 2))

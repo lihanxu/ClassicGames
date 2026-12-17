@@ -11,6 +11,10 @@ const GOLD := Color("#f5d18b")
 const IVORY := Color("#fff2cb")
 const INK := Color("#092c2de8")
 
+const FIST := preload("res://assets/controls/fist.svg")
+const LEAP := preload("res://assets/controls/leap.svg")
+const SCROLL := preload("res://assets/controls/scroll.svg")
+
 var _pad_finger := -1
 var _direction := 0
 var _offset := Vector2.ZERO
@@ -22,11 +26,11 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var half_size := Vector2(PAD_RADIUS - DEAD_ZONE, PAD_RADIUS * 2)
 	var side := Vector2((PAD_RADIUS + DEAD_ZONE) / 2, 0)
-	_button("move_left", "", PAD_CENTER - side, half_size)
-	_button("move_right", "", PAD_CENTER + side, half_size)
-	_actions.append(_button("jump", "跳", Vector2(-254, -86), Vector2.ONE * 114))
-	_actions.append(_button("attack", "攻", Vector2(-106, -98), Vector2.ONE * 136))
-	_actions.append(_button("skill", "技", Vector2(-219, -218), Vector2.ONE * 94))
+	_button("move_left", "向左移动", PAD_CENTER - side, half_size)
+	_button("move_right", "向右移动", PAD_CENTER + side, half_size)
+	_actions.append(_button("jump", "跳跃", Vector2(-254, -86), Vector2.ONE * 114, LEAP))
+	_actions.append(_button("attack", "出拳", Vector2(-106, -98), Vector2.ONE * 136, FIST))
+	_actions.append(_button("skill", "打开诗诀卷轴", Vector2(-219, -218), Vector2.ONE * 94, SCROLL))
 	for key in _actions:
 		var face := Node2D.new()
 		face.name = "Face"
@@ -35,18 +39,21 @@ func _ready() -> void:
 		key.add_child(face)
 	resized.connect(_reset_touches)
 
-func _button(action: String, caption: String, center: Vector2, extent: Vector2) -> Button:
+func _button(action: String, description: String, center: Vector2, extent: Vector2, icon: Texture2D = null) -> Button:
 	var key := Button.new()
 	key.name = action
-	key.text = caption
+	key.accessibility_name = description
+	key.expand_icon = true
+	key.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	key.icon = icon
 	key.focus_mode = FOCUS_NONE
 	key.mouse_filter = MOUSE_FILTER_IGNORE
 	key.toggle_mode = true
 	for state in ["normal", "pressed"]:
-		key.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	key.add_theme_color_override("font_color", IVORY)
-	key.add_theme_color_override("font_pressed_color", Color.WHITE)
-	key.add_theme_font_size_override("font_size", roundi(extent.x * 0.46))
+		var style := StyleBoxEmpty.new()
+		if icon:
+			style.set_content_margin_all(extent.x * (0.19 if state == "pressed" else 0.16))
+		key.add_theme_stylebox_override(state, style)
 	key.position = center - extent / 2
 	key.size = extent
 	add_child(key)
@@ -55,7 +62,9 @@ func _button(action: String, caption: String, center: Vector2, extent: Vector2) 
 
 func set_charged(value: bool) -> void:
 	_charged = value
-	$skill.text = "拳" if value else "技"
+	$skill.icon = FIST if value else SCROLL
+	$skill.accessibility_name = "使出竹影拳" if value else "打开诗诀卷轴"
+	$attack.accessibility_name = "使出竹影拳" if value else "出拳"
 	$skill/Face.queue_redraw()
 	$attack/Face.queue_redraw()
 
@@ -154,20 +163,14 @@ func _draw() -> void:
 	draw_circle(center, PAD_RADIUS - 1.5, GOLD, false, 3, true)
 	draw_circle(center, PAD_RADIUS - 9, Color("#ffdf997e"), false, 1.5, true)
 	draw_circle(center, TRAVEL, Color("#081e2740"), true, -1, true)
-	for side in [-1, 1]:
-		if side == _direction:
-			var angle := PI if side < 0 else 0.0
-			draw_arc(center, PAD_RADIUS - 3, angle - 0.65, angle + 0.65, 36, IVORY, 6, true)
-		else:
-			_arrow(center + Vector2(side * 87, 0), side, IVORY)
+	if _direction:
+		var angle := PI if _direction < 0 else 0.0
+		draw_arc(center, PAD_RADIUS - 3, angle - 0.65, angle + 0.65, 36, IVORY, 6, true)
 	draw_circle(knob + Vector2(0, 3), KNOB_RADIUS + 2, Color("#071d2399"), true, -1, true)
 	draw_circle(knob, KNOB_RADIUS, Color("#ffcc70") if _pad_finger >= 0 else GOLD, true, -1, true)
 	draw_circle(knob, KNOB_RADIUS - 6, Color("#956132"), false, 2, true)
-	if _direction:
-		_arrow(knob + Vector2(_direction * 9, 0), _direction, INK)
-	else:
-		draw_circle(knob, 13, Color("#aa7135"), false, 3, true)
-		draw_circle(knob, 6, Color("#aa7135"), true, -1, true)
+	draw_circle(knob, 13, Color("#aa7135"), false, 3, true)
+	draw_circle(knob, 6, Color("#aa7135"), true, -1, true)
 
 func _draw_face(face: Node2D, key: Button) -> void:
 	var pos := key.size / 2
@@ -187,7 +190,3 @@ func _draw_face(face: Node2D, key: Button) -> void:
 	face.draw_circle(pos, radius, fill, true, -1, true)
 	face.draw_circle(pos, radius - 1.5, IVORY if key.button_pressed else GOLD, false, 3, true)
 	face.draw_circle(pos, radius - 8, Color("#ffdf997e"), false, 1.5, true)
-
-func _arrow(tip: Vector2, side: int, color: Color) -> void:
-	var arrow := PackedVector2Array([tip + Vector2(-side * 18, -19), tip, tip + Vector2(-side * 18, 19)])
-	draw_polyline(arrow, color, 9, true)

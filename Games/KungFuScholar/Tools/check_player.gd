@@ -50,8 +50,12 @@ func check_hud() -> void:
             for ch in control.text:
                 check(font.has_char(ch.unicode_at(0)), "Missing glyph " + ch)
             captions.append(control.text)
-    for text in ["练功场  返回", "跳", "攻", "技"]:
-        check(text in captions, "Missing HUD text " + text)
+    check("练功场  返回" in captions, "Missing court title")
+    var icons := {"jump": "leap", "attack": "fist", "skill": "scroll"}
+    for action in icons:
+        var key: Button = controls.get_node(action)
+        check(key.text.is_empty() and not key.accessibility_name.is_empty(), "Accessible icon " + action)
+        check(key.icon != null and key.icon.resource_path.ends_with("/" + icons[action] + ".svg"), "HUD icon " + action)
     var title: Label = controls.get_node("CourtTitle")
     var seal: Label = controls.get_node("Seal")
     check(seal.get_rect().end.x + 8 <= title.position.x, "Seal overlaps court title")
