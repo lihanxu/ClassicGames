@@ -99,3 +99,12 @@ python3 Games/KungFuScholar/Tools/check_test_runner.py
 验证机器的 Godot 4.8 iOS 模拟器库只有 x86_64。上述模拟器验证均另加 `--compat-48`，在临时工程内对校验过的 ARM64 副本调整目标平台并补齐两个 Metal 常量。使用 Apple Software Renderer。已具备原生 ARM64 模拟器库时无需该开关。
 
 仅临时调试包加载自动脚本。测试输入由 Godot 注入，自动测试静音。真机手感、实际扬声器表现与长时间性能尚未验证。试玩包可通过 `simulator --build-only --play --save-app` 生成，按模板需要添加兼容开关。报告位于游戏目录下的 `Documents/TestReports`，本机日志和签名信息不提交。
+
+## 七段首关与剧情 · 2026-12-17
+
+iPhone 17 模拟器 trial 套件 129 条通过记录，24 张截图。按住方向越过矮根、木桩前快速三拳、放下竹桥、集印、登台、木偶、破盾、结算和重玩均通过。首次过关的奖励在赠谱对白显示前保存，无窗口另测跳过开场、撞到树根不受伤和跳过结尾。听雨渡验证不启用首关演出时仍可通关。
+
+![残信](screens/letter.jpg)
+![入山小径](screens/trailhead.jpg)
+![竹桥](screens/wheel.jpg)
+![山门赠谱](screens/farewell.jpg)

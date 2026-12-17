@@ -4,6 +4,7 @@ const FONT := preload("res://assets/fonts/MaShanZheng-Regular.ttf")
 const INK := Color("#142f31")
 const GOLD := Color("#ffe295")
 const RED := Color("#aa3622")
+var bridge_age := 1.0
 var level
 var bursts: Array[Dictionary] = []
 
@@ -11,6 +12,7 @@ func burst(where: Vector2, color: Color):
     bursts.append({"origin": where, "color": color, "age": 0.0})
 
 func _process(delta: float):
+    bridge_age = minf(1.0, bridge_age + delta)
     for b in bursts:
         b.age += delta
     while bursts and bursts.front().age > 0.46:
@@ -58,9 +60,36 @@ func _takeoff(x: float, side: float, t: float):
     draw_polyline(PackedVector2Array([Vector2(tip-6, -6), Vector2(tip, 0), Vector2(tip-6, 6)]), tint, 3, true)
     draw_set_transform(Vector2.ZERO)
 
+func _bridge(start: float, end: float):
+    # Unroll the planks in the player's direction without locking movement.
+    var count := ceili((end - start) / 56)
+    var width := (end - start) / count
+    var left := maxf(0, floorf((level.player.position.x - 1480 - start) / width))
+    var right := mini(count, ceili((level.player.position.x + 1480 - start) / width))
+    for i in range(int(left), right):
+        var u := clampf((bridge_age - 0.5*i/count) * 4.0, 0, 1)
+        if u == 0:
+            continue
+        var x := start + i * width
+        var y := 659.0 - 108 * (1 - smoothstep(0, 1, u))
+        var wood := Color("#b8743c") if i % 2 == 0 else Color("#cc9052")
+        draw_rect(Rect2(x,y,width+1,55), Color("#452719"))
+        draw_rect(Rect2(x+1,y+3,width-2,36), wood)
+        draw_line(Vector2(x+3,y+6), Vector2(x+width-3,y+6), Color("#ffce81"), 3)
+        draw_line(Vector2(x+5,y+28), Vector2(x+width-7,y+25), Color("#805026"), 2)
+        draw_rect(Rect2(x,y+43,width+1,6), Color("#9c5226"))
+        if i % 4 == 0:
+            for offset in [9, 15, 21]:
+                draw_line(Vector2(x+offset,y),Vector2(x+offset-3,y+52),INK,6)
+                draw_line(Vector2(x+offset,y),Vector2(x+offset-3,y+52),GOLD,3)
+
 func _draw():
     var t: float = level.clock
     var trial = level.trial
+    if level.step == level.Step.PATH:
+        _takeoff(level.root_step.position.x - 166, 1.0, t)
+    if level.step >= level.Step.TRAIL and not trial.letter.is_empty():
+        _bridge(trial.trail_start - 60, trial.trail_limit() + 52)
     if level.step == level.Step.POST:
         _barrier(trial.post_limit() + 60, "破桩通行")
     if level.step == level.Step.TRAIL:

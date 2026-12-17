@@ -9,6 +9,8 @@ extends Resource
 @export var gate_name: String
 @export var victory: String
 @export var first_poem: String
+@export var letter: PackedStringArray
+@export var farewell: PackedStringArray
 
 @export_group("Route")
 @export var length: int
@@ -56,6 +58,12 @@ func validate() -> String:
         return "开场或结尾文案过长"
     if seals.is_empty() or seals.size() != seal_text.length() or seals.size() > 6:
         return "每个字印需对应一个位置，限 1 至 6 枚"
+    for pair in [letter, farewell]:
+        if not pair.is_empty() and pair.size() != 2:
+            return "开场和收信对白各需两句，留空可关闭"
+        for line in pair:
+            if line.strip_edges().is_empty() or line.length() > 16:
+                return "对白每句限 1～16 字"
     if post_x < 820 or post_limit() - post_x < 150:
         return "木桩与出生点或第一道门过近"
     var previous := trail_start

@@ -1,5 +1,6 @@
 extends CharacterBody2D
 
+signal punch_missed
 signal skill_requested
 signal charge_changed(ready: bool)
 
@@ -168,6 +169,8 @@ func _update_animation(delta: float) -> void:
         if not link and _punch_frame + 0.0001 < sprite.sprite_frames.get_frame_count(&"attack"):
             sprite.frame = floori(_punch_frame + 0.0001)
             return
+        if not _hit_this_punch:
+            punch_missed.emit()
         _punch_frame = -1
     sprite.speed_scale = 1.0
     if _attack_buffer > 0.0:

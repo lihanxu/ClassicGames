@@ -17,6 +17,8 @@ func run():
     var ok := false
     if args[1] == "write":
         level.menu._select(0)
+        if level.menu.mode == "letter":
+            level.menu._select(0)
         level.step = level.Step.GUARD
         level.saved.fill(true)
         level.lookout.page_found = true

@@ -1,6 +1,6 @@
 extends "res://scripts/main.gd"
 
-enum Step { POST, TRAIL, LOOKOUT, PUPPET, GUARD, EXIT }
+enum Step { PATH, POST, TRAIL, LOOKOUT, PUPPET, GUARD, EXIT }
 const TrialDefinition := preload("res://scripts/trial_definition.gd")
 @export var trial: TrialDefinition
 const MENU := ["回到首页", "home"]
@@ -9,6 +9,11 @@ var menu := preload("res://scripts/trial_menu.gd").new()
 const Lookout := preload("res://scripts/lookout.gd")
 var lookout: Lookout
 var page := 0
+var root_step: StaticBody2D
+var mentor: StaticBody2D
+var stationary := 0.0
+var last_feet := Vector2.ZERO
+var first_clear := false
 var puppet := preload("res://scripts/puppet.gd").new()
 var guardian := preload("res://scripts/guardian.gd").new()
 var path := preload("res://scripts/trial_path.gd").new()
@@ -92,6 +97,15 @@ func _ready():
             effects.play("hit"))
     path.level = self
     add_child(path)
+    if not trial.letter.is_empty():
+        mentor = preload("res://scripts/guardian.gd").new()
+        mentor.teaching = true
+        mentor.shield = false
+        mentor.scale = Vector2.ONE * 0.82
+        mentor.position = Vector2(trial.post_x + 118, floor_y)
+        add_child(mentor)
+        mentor.collision_layer = 0
+        player.punch_missed.connect(_missed)
     if trial.lookout_x > 0:
         lookout = Lookout.new()
         lookout.position = Vector2(trial.lookout_x, floor_y)
@@ -201,7 +215,23 @@ func _notification(what: int):
         else:
             _checkpoint()
 
+func _missed():
+    if step == Step.POST and started and absf(player.position.x - trial.post_x) > 110:
+        _notify("再靠近木桩一点，拳头才能打到", 1.0)
+
+func _begin_path():
+    root_step = preload("res://scripts/trailhead.gd").new()
+    root_step.position = Vector2(trial.post_x - 370, floor_y)
+    add_child(root_step)
+    step = Step.PATH
+    player.position = root_step.position - Vector2(284, 0)
+    player.get_node("Camera2D").reset_smoothing()
+    last_feet = player.position
+    _update_goal()
+
 func _remove_post():
+    if mentor:
+        mentor.hide()
     training_dummy.durability = 0
     training_dummy.get_node("Body").set_deferred("disabled", true)
     training_dummy.hide()
@@ -230,6 +260,9 @@ func _continue_run():
         puppet.hide()
     var x := 640.0
     match step:
+        Step.PATH:
+            _begin_path()
+            x = player.position.x
         Step.TRAIL: x = _trail_spawn()
         Step.LOOKOUT: x = trial.lookout_x - 550
         Step.PUPPET: x = trial.puppet_x - 480
@@ -253,7 +286,7 @@ func _home():
         line = "最快 %02d分%02d秒    最多 %d 枚金印" % [floori(record.best/60.0), int(record.best)%60, record.medals]
         options.append(["我的拳谱","book"])
     if _can_continue():
-        var names := ["破桩","集印","登高","破阵","问武","山门"]
+        var names := ["入山","破桩","集印","登高","破阵","问武","山门"]
         line = "上次停在%s    字印 %d / %d" % [names[Step[record.run.stage]], record.run.seals.count(true), saved.size()]
         options[0] = ["继续闯关","continue"]
         options.resize(2)
@@ -287,6 +320,10 @@ func _book():
         for poem in scroll.VERSES:
             if title == poem[0]:
                 chapters.append([title, poem[2] + "，" + poem[3] + "。", "唐    " + poem[1] + "    " + poem[4]])
+    if record.medals > 0 and not trial.letter.is_empty():
+        chapters.append(["墨雨残信", trial.letter[0], trial.letter[1]])
+    if record.medals > 0 and not trial.farewell.is_empty():
+        chapters.append(["山门赠谱", trial.farewell[0], trial.farewell[1]])
     if chapters.is_empty():
         chapters.append(["我的拳谱", "还没有读过的诗", "点卷轴答题，诗句会记录在这里"])
     reading = 0
@@ -329,6 +366,13 @@ func _action(action: String):
             menu.present("restart", "重新开始", "要放弃本局进度吗？", "拳谱、画笺和最佳成绩会保留", [["取消","cancel"], ["重新开始","start"]])
         "cancel":
             _home()
+        "depart":
+            _begin_path()
+            _action("resume")
+            _checkpoint()
+            effects.play("seal")
+        "results":
+            _results()
         "read":
             page += 1
             if page < trial.lookout_lines.size():
@@ -375,6 +419,11 @@ func _action(action: String):
             get_tree().set_meta("replay_trial", true)
             get_tree().reload_current_scene.call_deferred()
         "start", "resume":
+            if action == "start" and not trial.letter.is_empty() and record.medals == 0:
+                ui.hide()
+                menu.present("letter","墨雨残信",trial.letter[0],trial.letter[1],
+                    [["追上竹叶","depart"],["跳过","depart"]])
+                return
             started = true
             ui.show()
             if action == "start":
@@ -409,6 +458,14 @@ func _update_goal():
     lives.text = "体力   %d / %d" % [player.health, player.max_health]
     var goal := ""
     match step:
+        Step.PATH:
+            ui.get_node("CourtTitle").text = "入山    竹径"
+            if player.position.x < root_step.position.x - 210:
+                goal = "向右追上竹叶" if stationary < 2 else "向右推左下圆盘，跟上竹叶"
+            elif player.is_on_floor():
+                goal = "按住向右，点跳跃越过树根" if stationary < 2 else "点右下方跃起的小人，同时向右推"
+            else:
+                goal = "保持向右，去找墨师父"
         Step.POST:
             ui.get_node("CourtTitle").text = "一    破桩"
             goal = "靠近木桩，连点红色拳头"
@@ -603,10 +660,23 @@ func _physics_process(delta: float):
         if menu.visible:
             return
     match step:
+        Step.PATH:
+            if player.position.distance_squared_to(last_feet) < 0.1:
+                stationary += delta
+            else:
+                stationary = 0
+            last_feet = player.position
+            if player.position.x > root_step.position.x + 82:
+                step = Step.POST
+                path.burst(root_step.position - Vector2(0,52), Color("#e9ed72"))
+                root_step.queue_free()
+                effects.play("seal")
+                _checkpoint()
         Step.POST:
             player.position.x = minf(player.position.x,trial.post_limit())
             if training_dummy.durability == 0:
                 step = Step.TRAIL
+                path.bridge_age = 0.0
                 _remove_post()
                 _checkpoint()
                 path.burst(training_dummy.position + Vector2(0,-62),Color("#ffdb68"))
@@ -650,12 +720,21 @@ func _physics_process(delta: float):
                     get_tree().set_meta(trial.best_key(), int(elapsed))
                 started = false
                 record.best = int(get_tree().get_meta(trial.best_key()))
+                first_clear = record.medals == 0
                 record.medals = maxi(record.medals, stars)
                 record.run = {}
                 _write()
                 effects.play("clear")
                 menu.medals = stars
-                var mark := "    画笺已收" if lookout and lookout.page_found else ""
-                menu.present("won", trial.victory,"获得 %d 枚金印    用时 %s" % [stars,_time()],
-                    "集齐%s  受伤%d  重试%d%s" % [trial.seal_text, hurt, attempts, mark], [["再玩一次","replay"],MENU,["我的拳谱","book"]])
+                if first_clear and not trial.farewell.is_empty():
+                    menu.present("farewell","山门赠谱",trial.farewell[0],trial.farewell[1],
+                        [["查看战绩","results"],["跳过","results"]])
+                else:
+                    _results()
     _update_goal()
+
+func _results():
+    var mark := "    画笺已收" if lookout and lookout.page_found else ""
+    menu.present("won", trial.victory,"获得 %d 枚金印    用时 %s" % [menu.medals,_time()],
+        "集齐%s  受伤%d  重试%d%s" % [trial.seal_text, hurt, attempts, mark],
+        [["再玩一次","replay"],MENU,["我的拳谱","book"]])

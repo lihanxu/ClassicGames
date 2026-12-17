@@ -101,6 +101,7 @@ func present(state: String, title: String, text: String, extra: String, options:
     settings.visible = state in ["pause", "start"]
     portrait.position = Vector2(210, 199 if state == "won" else 233)
     portrait.scale = Vector2.ONE * (0.96 if state == "won" else 1.15)
+    portrait.visible = state not in ["letter","farewell"]
     card.queue_redraw()
     _finger = -1
     _press = -1
@@ -190,6 +191,8 @@ func _art() -> void:
         var b := a + Vector2.from_angle(2.65-i*0.23)*(96-i*4)
         var blade := (b-a).orthogonal()*0.07
         card.draw_colored_polygon(PackedVector2Array([a,a.lerp(b,0.5)+blade,b,a.lerp(b,0.5)-blade]), Color("#1c5b46b0"))
+    if mode in ["letter", "farewell"]:
+        _draw_letter()
     var shadow_y := 337 if mode == "won" else 398
     for i in 6:
         card.draw_line(Vector2(82+i*14,shadow_y+i*2), Vector2(335-i*10,shadow_y-4+i*2), Color("#58322240"), 5.0, true)
@@ -207,3 +210,25 @@ func _art() -> void:
                 for j in 10:
                     points.append(pos + Vector2.from_angle(-PI/2+j*PI/5)*(21 if j%2==0 else 11))
                 card.draw_colored_polygon(points, CREAM)
+
+
+func _draw_letter():
+    var center := Vector2(205, 219)
+    card.draw_set_transform(center, -0.14)
+    card.draw_rect(Rect2(-113,-77,236,175),Color("#52231f5e"))
+    card.draw_rect(Rect2(-118,-88,236,175),INK)
+    card.draw_rect(Rect2(-112,-82,224,163),Color("#fff2d0"))
+    for y in [-53,-26,1]:
+        card.draw_line(Vector2(-91,y),Vector2(86,y),Color("#d4af76"),2)
+    card.draw_colored_polygon(PackedVector2Array([Vector2(-112,-42),Vector2(0,23),Vector2(112,-42),
+        Vector2(112,81),Vector2(-112,81)]),Color("#d69151"))
+    card.draw_colored_polygon(PackedVector2Array([Vector2(-112,81),Vector2(0,7),Vector2(112,81)]),Color("#f5bb6f"))
+    card.draw_circle(Vector2(0,24),33,Color("#8b2415"))
+    card.draw_circle(Vector2(0,24),29,Color("#ba3821"))
+    card.draw_arc(Vector2(0,24),25,0,TAU,40,GOLD,2,true)
+    card.draw_string(preload("res://assets/fonts/MaShanZheng-Regular.ttf"),Vector2(-25,36),
+        "信" if mode == "letter" else "武", HORIZONTAL_ALIGNMENT_CENTER,50,34,CREAM)
+    if mode == "letter":
+        for point in [Vector2(-66,-44),Vector2(-45,-52),Vector2(-31,-32), Vector2(92,43)]:
+            card.draw_circle(point,11,Color("#273844ac"))
+    card.draw_set_transform(Vector2.ZERO)

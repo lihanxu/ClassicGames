@@ -2,6 +2,7 @@ extends StaticBody2D
 signal struck(amount: int)
 signal blocked
 
+var teaching := false
 var max_hp := 90
 var hp := max_hp
 var shield := true
@@ -107,6 +108,8 @@ func _draw():
         for i in 3:
             draw_line(paw+Vector2(-9+i*8,-7),paw+Vector2(-11+i*8,1),ink,3,true)
     draw_set_transform(Vector2.ZERO)
+    if teaching:
+        return
     if shield:
         draw_circle(Vector2(0,-106),123,Color("#9bfff533"))
         draw_arc(Vector2(0,-106),123,0,TAU,80,Color("#2d7658"),8,true)
