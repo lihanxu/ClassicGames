@@ -1,4 +1,5 @@
 """iOS host operations for the KungFuScholar test runner."""
+import hashlib
 import json
 import os
 import platform
@@ -106,7 +107,8 @@ def build(a, temp, out, hidden, command, notes):
             raise RuntimeError("导出设置缺失 " + key)
     preset.write_text(config)
     name = "KungFuScholar" if sim else "功夫学家"
-    command(hidden + ["--log-file", temp / "export.log", "--export-debug", "iOS",
+    export_mode = "--export-release" if a.archive else "--export-debug"
+    command(hidden + ["--log-file", temp / "export.log", export_mode, "iOS",
                       export / (name + ".ipa")], out / "export.log", 240)
     strip_empty_descriptions(export / name / (name + "-Info.plist"))
     sdk = "iphonesimulator" if sim else "iphoneos"
@@ -118,11 +120,17 @@ def build(a, temp, out, hidden, command, notes):
             raise RuntimeError("未识别指定真机")
         destination = "platform=iOS,id=" + a.target
     derived = temp / "Build"
+    archive = out / "KungFuScholar.xcarchive"
+    configuration = "Release" if a.archive else "Debug"
+    # Archive locally with the existing development team. Distribution signing
+    # belongs to a separate export, never performed by this runner.
+    action = ["CODE_SIGN_IDENTITY=Apple Development", "-archivePath", archive, "archive"] if a.archive else ["build"]
     command(["xcodebuild", "-quiet", "-project", export / (name + ".xcodeproj"), "-scheme", name,
-             "-configuration", "Debug", "-sdk", sdk, "-destination", destination,
+             "-configuration", configuration, "-sdk", sdk, "-destination", destination,
              "-derivedDataPath", derived, "ARCHS=" + (platform.machine() if sim else "arm64"),
-             "build"], out / "xcode.log", 360)
-    app = derived / "Build/Products" / ("Debug-" + sdk) / (name + ".app")
+             *action], out / "xcode.log", 600)
+    products = archive / "Products/Applications" if a.archive else derived / "Build/Products" / ("Debug-" + sdk)
+    app = products / (name + ".app")
     info = plistlib.loads((app / "Info.plist").read_bytes())
     if info["CFBundleIdentifier"] != bundle or info["DTPlatformName"] != sdk:
         raise RuntimeError("构建包与目标设备不匹配")
@@ -130,6 +138,23 @@ def build(a, temp, out, hidden, command, notes):
     notes.append("已检查字体与授权、音轨、存档脚本、隐私清单和自动操作模式。")
     if not sim:
         command(["codesign", "--verify", "--strict", app], out / "codesign.log")
+    if a.archive:
+        manifest = plistlib.loads((app / "PrivacyInfo.xcprivacy").read_bytes())
+        if manifest.get("NSPrivacyTracking") or manifest.get("NSPrivacyTrackingDomains"):
+            raise RuntimeError("隐私清单出现跟踪声明，请核对实际行为")
+        if manifest.get("NSPrivacyCollectedDataTypes"):
+            raise RuntimeError("检测到收集数据声明，请与隐私说明核对")
+        if any(key in info for key in UNUSED_DESCRIPTIONS):
+            raise RuntimeError("发布包包含未预期的权限说明")
+        pck = next(app.glob("*.pck"))
+        summary = {"bundle": bundle, "configuration": configuration,
+                   "version": info["CFBundleShortVersionString"], "build": info["CFBundleVersion"],
+                   "minimum_ios": info.get("MinimumOSVersion"), "sdk": info.get("DTSDKName"),
+                   "device_family": info.get("UIDeviceFamily"), "orientations": info.get("UISupportedInterfaceOrientations"),
+                   "privacy": manifest, "pck_sha256": hashlib.sha256(pck.read_bytes()).hexdigest(),
+                   "pck_bytes": pck.stat().st_size, "automated": False, "codesign_verified": True, "signing_mode": "development"}
+        (out / "release.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+        notes.append("已生成本机 Release 归档及 [构建摘要](release.json)。未上传、未安装，不代表分发审核通过。")
     notes.append(f"已构建 {bundle} ({sdk})")
     return app, bundle
 

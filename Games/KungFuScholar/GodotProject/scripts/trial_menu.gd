@@ -13,6 +13,8 @@ var detail: Label
 var buttons: Array[Button] = []
 var actions: Array
 var settings := Button.new()
+var info: Button
+var guide := preload("res://scripts/player_guide.gd").new()
 var mode := ""
 var medals := 0
 var _press := -1
@@ -70,6 +72,16 @@ func _ready() -> void:
         box.set_content_margin_all(15)
         settings.add_theme_stylebox_override(state, box)
     card.add_child(settings)
+    info = settings.duplicate(0) as Button
+    info.icon = null
+    info.text = "i"
+    info.accessibility_name = "隐私说明与许可"
+    info.add_theme_font_size_override("font_size", 31)
+    info.add_theme_color_override("font_color", CREAM)
+    info.position.x = 44
+    info.pressed.connect(guide.select.bind(0))
+    card.add_child(info)
+    card.add_child(guide)
     settings.pressed.connect(_settings)
     hide()
 
@@ -99,6 +111,7 @@ func fit(safe: Rect2) -> void:
 func present(state: String, title: String, text: String, extra: String, options: Array) -> void:
     mode = state
     settings.visible = state in ["pause", "start"]
+    info.visible = settings.visible
     portrait.position = Vector2(210, 199 if state == "won" else 233)
     portrait.scale = Vector2.ONE * (0.96 if state == "won" else 1.15)
     portrait.visible = state not in ["letter","farewell"]
@@ -130,6 +143,9 @@ func _select(index: int) -> void:
     selected.emit(actions[index][1])
 
 func _input(event: InputEvent) -> void:
+    if visible and guide.visible:
+        guide.handle(event)
+        return
     if not visible:
         if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and not get_tree().paused:
             get_viewport().set_input_as_handled()
@@ -138,6 +154,8 @@ func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
         if event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
             _select(0)
+        elif event.keycode == KEY_I and info.visible:
+            guide.select(0)
         elif event.keycode == KEY_S and settings.visible:
             _settings()
         elif event.keycode == KEY_ESCAPE and mode == "pause":
@@ -150,6 +168,9 @@ func _input(event: InputEvent) -> void:
     elif event is InputEventScreenTouch:
         get_viewport().set_input_as_handled()
         if event.pressed and _finger < 0:
+            if info.visible and info.get_global_rect().has_point(event.position):
+                _press = -3
+                _finger = event.index
             if settings.visible and settings.get_global_rect().has_point(event.position):
                 _press = -2
                 _finger = event.index
@@ -159,7 +180,9 @@ func _input(event: InputEvent) -> void:
                     _finger = event.index
         elif not event.pressed and event.index == _finger:
             _finger = -1
-            if not event.canceled and _press == -2 and settings.get_global_rect().has_point(event.position):
+            if not event.canceled and _press == -3 and info.get_global_rect().has_point(event.position):
+                guide.select(0)
+            elif not event.canceled and _press == -2 and settings.get_global_rect().has_point(event.position):
                 _settings()
             elif not event.canceled and _press >= 0 and buttons[_press].get_global_rect().has_point(event.position):
                 _select(_press)

@@ -23,7 +23,8 @@ static func _clean_test(temporary: String):
 
 func read(path: String):
     file = path
-    for candidate in [file, file + ".bak"]:
+    # A crash between the two renames can leave a complete, newer temp file.
+    for candidate in [file, file + ".tmp", file + ".bak"]:
         if not FileAccess.file_exists(candidate):
             continue
         var loaded := _decode(candidate)
@@ -36,8 +37,9 @@ func read(path: String):
             if not _primary_ok:
                 warning = "已从上一次备份恢复"
             return
-        locked = candidate.ends_with(".bak") or not FileAccess.file_exists(file + ".bak")
-        warning = "存档无法读取，本次游玩不覆盖原存档"
+        if candidate != file + ".tmp":
+            warning = "存档无法读取，本次游玩不覆盖原存档"
+    locked = not warning.is_empty()
 
 func _decode(path: String) -> Dictionary:
     var parser := JSON.new()
@@ -62,6 +64,11 @@ func _decode(path: String) -> Dictionary:
             return {}
         if not entry.get("paper") is bool or not entry.get("best") is float or not entry.get("medals") is float:
             return {}
+        if entry.medals < 0 or entry.medals > 3 or entry.best < 0:
+            return {}
+        for title in entry.poems:
+            if not title is String:
+                return {}
         var run: Dictionary = entry.run
         if run.is_empty():
             continue

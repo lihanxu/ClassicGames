@@ -33,6 +33,16 @@ class RunnerTests(unittest.TestCase):
                     self.parse(*args)
         self.assertTrue(self.parse("device", "--build-only").build_only)
 
+    def test_archive_is_local_only(self):
+        ok = self.parse("device", "--build-only", "--play", "--archive")
+        self.assertTrue(ok.archive and ok.build_only and ok.play)
+        with redirect_stderr(StringIO()):
+            for args in (("device", "--play", "--target", "fake", "--confirmed"),
+                         ("device", "--build-only"), ("headless",),
+                         ("simulator", "--build-only", "--play")):
+                with self.assertRaises(SystemExit):
+                    self.parse(*args, "--archive")
+
     def test_busy_simulator(self):
         args = self.parse("simulator", "--target", "fake")
         with patch.object(apple, "targets", return_value={"fake": ("test","Booted")}), \

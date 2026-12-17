@@ -76,7 +76,10 @@ func _ready():
     wind.position.x = 3200
     court.add_child(wind)
     super()
-    profile.open(get_tree())
+    if get_tree().has_meta("pending_trial_profile"):
+        profile = get_tree().get_meta("pending_trial_profile")
+    else:
+        profile.open(get_tree())
     record = profile.route(trial.id)
     if record.best > 0:
         get_tree().set_meta(trial.best_key(), int(record.best))
@@ -187,12 +190,26 @@ func _signature() -> String:
 
 func _can_continue() -> bool:
     var run: Dictionary = record.run
-    return run.get("route") == _signature() and Step.has(run.get("stage", "")) and run.seals.size() == saved.size()
+    if run.get("route") != _signature() or not Step.has(run.get("stage", "")) or run.seals.size() != saved.size():
+        return false
+    var phase: int = Step[run.stage]
+    if phase == Step.PATH and trial.letter.is_empty() or phase == Step.LOOKOUT and not lookout:
+        return false
+    if phase == Step.PUPPET and trial.puppet_x == 0:
+        return false
+    if phase > Step.TRAIL and run.seals.has(false):
+        return false
+    return run.health >= 1 and run.health <= player.max_health
 
 func _write():
-    if not profile.save():
-        if profile.warning.is_empty():
-            profile.warning = "保存失败，请检查可用空间"
+    if profile.save():
+        if get_tree().has_meta("pending_trial_profile"):
+            get_tree().remove_meta("pending_trial_profile")
+        profile.warning = ""
+    else:
+        get_tree().set_meta("pending_trial_profile", profile)
+        if not profile.locked:
+            profile.warning = "未能保存，退出游戏前请检查可用空间"
         _notify(profile.warning, 3.0)
 
 func _checkpoint():
@@ -210,7 +227,9 @@ func _checkpoint():
 
 func _notification(what: int):
     if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST] and started and is_node_ready():
-        if not menu.visible and not scroll.visible and what != NOTIFICATION_WM_CLOSE_REQUEST:
+        if scroll.visible:
+            scroll.interrupt()
+        if not menu.visible and what != NOTIFICATION_WM_CLOSE_REQUEST:
             _action("pause")
         else:
             _checkpoint()
@@ -390,7 +409,7 @@ func _action(action: String):
                 return
             ui.hide()
             _checkpoint()
-            menu.present("pause","小憩片刻",hint.text,"本局用时  " + _time(),[["继续闯关","resume"],MENU,["我的拳谱","book"]])
+            menu.present("pause","小憩片刻",hint.text,profile.warning if profile.warning else "本局用时  " + _time(),[["继续闯关","resume"],MENU,["我的拳谱","book"]])
         "retry":
             attempts += 1
             player.health = player.max_health
@@ -528,6 +547,8 @@ func _update_goal():
 
 func _control_clearance(center: Vector2) -> float:
     var nearest := super(center)
+    if mentor and mentor.visible:
+        nearest = minf(nearest, center.distance_to(mentor.get_global_transform_with_canvas() * Vector2(0,-88)))
     if step == Step.TRAIL:
         var to_view := path.get_global_transform_with_canvas()
         for i in trial.seals.size():
@@ -735,6 +756,7 @@ func _physics_process(delta: float):
 
 func _results():
     var mark := "    画笺已收" if lookout and lookout.page_found else ""
+    var detail := "集齐%s  受伤%d  重试%d%s" % [trial.seal_text, hurt, attempts, mark]
     menu.present("won", trial.victory,"获得 %d 枚金印    用时 %s" % [menu.medals,_time()],
-        "集齐%s  受伤%d  重试%d%s" % [trial.seal_text, hurt, attempts, mark],
+        profile.warning if profile.warning else detail,
         [["再玩一次","replay"],MENU,["我的拳谱","book"]])

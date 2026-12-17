@@ -28,11 +28,15 @@ var back: Button
 var verse := 0
 var _correct := 0
 var _solved := false
+var reward_timer := Timer.new()
 var _finger := -1
 var _pressed: Button
 
 func _ready() -> void:
     name = "PoetryScroll"
+    reward_timer.one_shot = true
+    reward_timer.timeout.connect(_close.bind(true))
+    add_child(reward_timer)
     process_mode = Node.PROCESS_MODE_WHEN_PAUSED
     hide()
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -112,8 +116,13 @@ func _choose(index: int) -> void:
         if item != option:
             item.modulate.a = 0.38
     verse = (verse + 1) % VERSES.size()
-    await get_tree().create_timer(1.15, true).timeout
-    _close(true)
+    reward_timer.start(1.15)
+
+func interrupt() -> void:
+    # A solved verse belongs to the player even if iOS interrupts its reveal.
+    if visible:
+        reward_timer.stop()
+        _close(_solved)
 
 func _close(solved: bool) -> void:
     if not visible or _solved != solved:

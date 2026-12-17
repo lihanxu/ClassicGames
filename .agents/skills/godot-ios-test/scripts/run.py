@@ -20,11 +20,11 @@ ROOT = Path.cwd()
 if (ROOT / "Games/KungFuScholar/GodotProject/project.godot").is_file():
     ROOT = ROOT / "Games/KungFuScholar"
 CHECKS = ("player", "training", "fullscreen", "skill", "adventure")
-SHOTS = {"trial": ["title", "letter", "trailhead", "farewell", "sound_panel", "lesson", "wheel", "lost", "takeoff", "seals", "continue_game", "review", "lookout", "story", "puppet", "sweep", "guardian", "warning", "gate", "victory",
+SHOTS = {"trial": ["title", "privacy", "licenses", "letter", "trailhead", "farewell", "sound_panel", "lesson", "wheel", "lost", "takeoff", "seals", "continue_game", "review", "lookout", "story", "puppet", "sweep", "guardian", "warning", "gate", "victory",
                   "ferry", "spring", "ferry_won"],
          "skill": ["poem", "correct", "ready", "power"],
          "training": ["combo", "jump", "reverse", "edge_left", "edge_right", "buffered"]}
-REQUIRED = {"trial": ["Entry", "Wet letter", "Clear root", "Farewell reward", "Music toggle", "Sound persisted", "Slide to reverse", "Fine approach", "Immediate stop", "Three rapid taps", "Stationary skill target", "Skill contrast restored", "Post cleared", "Failure screen", "Retry", "Takeoff cue 0", "Takeoff cue 1", "Takeoff cue 2", "Continuous trail", "Three seals", "Wave jump cue", "Continue offered", "Resume progress", "Review poem", "Poem on summit", "Story paused", "Optional page", "Puppet warning", "Sweep dodged", "Three punch finish", "Shield blocked",
+REQUIRED = {"trial": ["Entry", "Privacy access", "Embedded licenses", "Guide closed", "Wet letter", "Clear root", "Farewell reward", "Music toggle", "Sound persisted", "Slide to reverse", "Fine approach", "Immediate stop", "Three rapid taps", "Stationary skill target", "Skill contrast restored", "Post cleared", "Failure screen", "Retry", "Takeoff cue 0", "Takeoff cue 1", "Takeoff cue 2", "Continuous trail", "Three seals", "Wave jump cue", "Continue offered", "Resume progress", "Review poem", "Poem on summit", "Story paused", "Optional page", "Puppet warning", "Sweep dodged", "Three punch finish", "Shield blocked",
                       "Shield down", "Guardian defeated", "Trial won", "Fresh replay",
                       "Ferry data", "Ferry post", "Ferry seals", "Ferry poem", "Ferry won", "Separate best times"],
             "skill": ["Complete poem", "Charge ready", "Hit 1 to 20", "Charge spent"],
@@ -42,11 +42,14 @@ def arguments():
     p.add_argument("--size", help="桌面窗口宽x高，例如 1280x720")
     p.add_argument("--confirmed", action="store_true", help="仅在本次显性操作获用户确认后使用")
     p.add_argument("--compat-48", action="store_true", help="允许已知模板的临时 ARM64 模拟器兼容构建")
+    p.add_argument("--archive", action="store_true", help="在本机生成 iOS Release 归档，禁止自动操作和安装")
     p.add_argument("--build-only", action="store_true", help="只验证 iOS 编译，不安装，结束后释放副本")
     p.add_argument("--save-app", action="store_true", help="保留无自动操作的模拟器体验包 ZIP")
     p.add_argument("--play", action="store_true", help="直接体验，不注入自动操作，不截图")
     a = p.parse_args()
     ios = a.mode in ("device", "simulator")
+    if a.archive and not (a.mode == "device" and a.build_only and a.play and not a.target):
+        p.error("--archive 仅用于 device --build-only --play，不能指定设备")
     if a.save_app and not (a.mode == "simulator" and a.build_only and a.play):
         p.error("--save-app 仅用于 simulator --build-only --play")
     if a.size and (a.mode != "window" or not re.fullmatch(r"[1-9]\d{2,3}x[1-9]\d{2,3}", a.size)):
