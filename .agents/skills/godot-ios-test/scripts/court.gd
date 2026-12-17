@@ -312,6 +312,17 @@ func trial():
         finger(0, "move_right", false)
         await tick(6)
     check(scene.saved.count(true) == 3, "Three seals")
+    await button_tap(scene.pause_button)
+    await button_tap(scene.menu.buttons[1])
+    await tick(12)
+    scene = get_tree().current_scene
+    player = scene.player
+    post = scene.training_dummy
+    skill_key = scene.ui.get_node("skill")
+    check(scene.menu.buttons[0].text == "继续闯关", "Continue offered")
+    await shot("continue_game")
+    await button_tap(scene.menu.buttons[0])
+    check(scene.step == scene.Step.LOOKOUT and scene.attempts == 1 and scene.saved.count(true) == 3, "Resume progress")
     await walk_to(scene.trial.lookout_x - 430)
     await shot("lookout")
     for frames in [34, 39]:
@@ -391,6 +402,12 @@ func trial():
             await tick(56)
     check(player.health == 3, "Dodge repeated waves")
     check(scene.guardian.hp == 0, "Guardian defeated")
+    await button_tap(scene.pause_button)
+    await button_tap(scene.menu.buttons[2])
+    check(scene.menu.mode == "book" and scene.menu.headline.text == "登鹳雀楼", "Review poem")
+    await shot("review")
+    await button_tap(scene.menu.buttons[scene.menu.actions.size() - 1])
+    await button_tap(scene.menu.buttons[0])
     await walk_to(scene.trial.finish - 325)
     await shot("gate")
     await walk_to(scene.trial.finish + 5)

@@ -47,7 +47,36 @@ func check_definitions() -> void:
     check(not broken.validate().is_empty(), "Reject inaccessible gate")
     check(first.validate().is_empty(), "Validation leaves shared resource intact")
 
+const Progress := preload("res://scripts/trial_progress.gd")
+
+func check_storage():
+    var path := "user://probe_%s_%s.json" % [OS.get_process_id(), Time.get_ticks_usec()]
+    var initial := Progress.new()
+    initial.read(path)
+    initial.route(&"bamboo").best = 80
+    check(initial.save(), "First write")
+    initial.route(&"bamboo").best = 60
+    check(initial.save(), "Rotate backup")
+    var fresh := Progress.new()
+    fresh.read(path)
+    check(fresh.route(&"bamboo").best == 60 and fresh.route(&"ferry_demo").best == 0, "Isolated records")
+    var broken := FileAccess.open(path, FileAccess.WRITE)
+    broken.store_string("{")
+    broken.close()
+    var restored := Progress.new()
+    restored.read(path)
+    check(restored.route(&"bamboo").best == 80 and restored.save(), "Recover backup")
+    var future := FileAccess.open(path, FileAccess.WRITE)
+    future.store_string('{"version":42}')
+    future.close()
+    var older := Progress.new()
+    older.read(path)
+    check(older.locked and not older.save() and FileAccess.get_file_as_string(path) == '{"version":42}', "Preserve newer version")
+    for suffix in ["", ".bak"]:
+        DirAccess.remove_absolute(path + suffix)
+
 func run() -> void:
+    check_storage()
     check_definitions()
     root.size = Vector2i(2622, 1206)
     change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
@@ -100,6 +129,20 @@ func run() -> void:
         await tick(5)
     print("Collected: ",game.saved," hp=",player.health)
     check(game.step == game.Step.LOOKOUT and game.saved.count(true) == 3, "All seals")
+    await option(game.pause_button)
+    var checkpoint_time: float = game.elapsed
+    await option(game.menu.buttons[1])
+    await tick(10)
+    game = current_scene
+    player = game.player
+    skill_key = game.ui.get_node("skill")
+    check(game.menu.buttons[0].text == "继续闯关" and game.effects.muted, "Saved game and sound setting")
+    await option(game.menu.buttons[2])
+    check(game.menu.mode == "restart", "Restart confirmation")
+    await option(game.menu.buttons[0])
+    await option(game.menu.buttons[0])
+    check(game.elapsed >= checkpoint_time and game.attempts == 1 and game.hurt == 3, "Resume statistics")
+    check(game.step == game.Step.LOOKOUT and game.saved.count(true) == 3 and not game.training_dummy.visible, "Resume lookout")
     await walk(game.trial.lookout_x + 240)
     check(game.lookout.page_found and game.step == game.Step.LOOKOUT, "Underpass collectible")
     touch(0, "move_left", true)
@@ -183,11 +226,23 @@ func run() -> void:
     await walk(game.trial.finish+5)
     check(paused and game.menu.mode == "won","Completion")
     check(game.menu.medals == 1 and get_meta(game.trial.best_key(),0)>0,"Results")
+    var cleared := Progress.new()
+    cleared.read(game.profile.file)
+    var archive := cleared.route(game.trial.id)
+    check(archive.run.is_empty() and archive.medals == 1 and archive.paper and archive.poems.count("登鹳雀楼") == 1, "Permanent rewards")
     await option(game.menu.buttons[0])
     await tick(16)
     game = current_scene
     check(game.started and not paused and game.step == game.Step.POST and game.player.health == 3 and not game.saved.has(true),"Fresh replay")
     await press(KEY_ESCAPE)
+    await option(game.menu.buttons[2])
+    check(game.menu.mode == "book" and game.menu.headline.text == "竹影拳谱", "Learned skill")
+    await option(game.menu.buttons[0])
+    check(game.menu.headline.text == "竹影画笺", "Collected paper")
+    await option(game.menu.buttons[0])
+    check(game.menu.headline.text == "登鹳雀楼", "Poem review")
+    await option(game.menu.buttons[1])
+    check(game.menu.mode == "pause", "Return to pause")
     await option(game.menu.buttons[1])
     await tick(6)
     check(current_scene.menu.mode == "start","Home")

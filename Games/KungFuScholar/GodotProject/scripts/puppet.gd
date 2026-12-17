@@ -23,11 +23,12 @@ var hp := MAX_HP
 var impact := 0.0
 var clock := 0.0
 var label_offset := 0.0
-var body := CollisionShape2D.new()
+var body: CollisionShape2D
 
 func _ready():
     collision_layer = 2
     collision_mask = 0
+    body = CollisionShape2D.new()
     body.shape = RectangleShape2D.new()
     body.shape.size = Vector2(84, 165)
     body.position.y = -82.5

@@ -20,11 +20,11 @@ ROOT = Path.cwd()
 if (ROOT / "Games/KungFuScholar/GodotProject/project.godot").is_file():
     ROOT = ROOT / "Games/KungFuScholar"
 CHECKS = ("player", "training", "fullscreen", "skill", "adventure")
-SHOTS = {"trial": ["title", "lesson", "wheel", "lost", "seals", "lookout", "story", "puppet", "sweep", "guardian", "warning", "gate", "victory",
+SHOTS = {"trial": ["title", "lesson", "wheel", "lost", "seals", "continue_game", "review", "lookout", "story", "puppet", "sweep", "guardian", "warning", "gate", "victory",
                   "ferry", "spring", "ferry_won"],
          "skill": ["poem", "correct", "ready", "power"],
          "training": ["combo", "jump", "reverse", "edge_left", "edge_right", "buffered"]}
-REQUIRED = {"trial": ["Entry", "Slide to reverse", "Stationary skill target", "Skill contrast restored", "Post cleared", "Failure screen", "Retry", "Three seals", "Poem on summit", "Story paused", "Optional page", "Puppet warning", "Sweep dodged", "Three punch finish", "Shield blocked",
+REQUIRED = {"trial": ["Entry", "Slide to reverse", "Stationary skill target", "Skill contrast restored", "Post cleared", "Failure screen", "Retry", "Three seals", "Continue offered", "Resume progress", "Review poem", "Poem on summit", "Story paused", "Optional page", "Puppet warning", "Sweep dodged", "Three punch finish", "Shield blocked",
                       "Shield down", "Guardian defeated", "Trial won", "Fresh replay",
                       "Ferry data", "Ferry post", "Ferry seals", "Ferry poem", "Ferry won", "Separate best times"],
             "skill": ["Complete poem", "Charge ready", "Hit 1 to 20", "Charge spent"],
@@ -155,6 +155,15 @@ def execute(a, temp, out, run, notes):
                 raise RuntimeError("缺少成功标记 " + marker)
             notes.append(marker)
             print(marker, flush=True)
+        shutil.copy2(ROOT / "Tools/check_restart.gd", tools)
+        for phase in ("write", "read"):
+            output = command(hidden + ["--fixed-fps", "60", "--log-file", temp / "restart.log",
+                                       "--script", "../Tools/check_restart.gd", "--quit-after", "120",
+                                       "--", run, phase], out / ("restart_" + phase + ".log"))
+            marker = f"Restart {phase}: PASS"
+            if marker not in output.splitlines():
+                raise RuntimeError("缺少成功标记 " + marker)
+            notes.append(marker)
         inject(game, run, a.suite)
         dry = out / "dry"
         command(hidden + ["--fixed-fps", "60", "--quit-after", "5400", "--log-file", temp / "dry.log"],

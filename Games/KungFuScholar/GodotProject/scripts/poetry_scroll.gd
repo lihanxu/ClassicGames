@@ -1,5 +1,6 @@
 extends Control
 
+signal answered(title: String, correct: bool)
 signal closed(solved: bool)
 
 # Title, poet, opening line, continuation, clue.
@@ -94,6 +95,7 @@ func _choose(index: int) -> void:
         return
     var poem: Array = VERSES[verse]
     var option := choices[index]
+    answered.emit(poem[0], index == _correct)
     if index != _correct:
         option.disabled = true
         option.modulate.a = 0.48

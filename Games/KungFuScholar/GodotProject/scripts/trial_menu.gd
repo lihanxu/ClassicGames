@@ -35,7 +35,7 @@ func _ready() -> void:
     headline = _label(92, 101, 78, INK)
     message = _label(202, 46, 30, INK)
     detail = _label(251, 42, 23, Color("#795532"))
-    for i in 2:
+    for i in 3:
         var button := Button.new()
         button.focus_mode = FOCUS_NONE
         button.add_theme_font_size_override("font_size", 31)
@@ -84,13 +84,20 @@ func present(state: String, title: String, text: String, extra: String, options:
     message.text = text
     detail.text = extra
     actions = options
-    for i in 2:
+    for i in buttons.size():
+        buttons[i].visible = i < options.size()
+        if not buttons[i].visible:
+            continue
+        buttons[i].position.x = 356 + i * 174 if options.size() == 3 else 397 + i * 222
+        buttons[i].size.x = 160 if options.size() == 3 else 207
+        if options.size() == 1:
+            buttons[i].position.x = 508
         buttons[i].text = options[i][0]
     show()
     get_tree().paused = true
 
 func _select(index: int) -> void:
-    if not visible:
+    if not visible or index >= actions.size():
         return
     hide()
     get_tree().paused = false
@@ -110,11 +117,13 @@ func _input(event: InputEvent) -> void:
             _select(0)
         elif event.keycode == KEY_2:
             _select(1)
+        elif event.keycode == KEY_3 and actions.size() == 3:
+            _select(2)
         get_viewport().set_input_as_handled()
     elif event is InputEventScreenTouch:
         get_viewport().set_input_as_handled()
         if event.pressed and _finger < 0:
-            for i in 2:
+            for i in actions.size():
                 if buttons[i].get_global_rect().has_point(event.position):
                     _press = i
                     _finger = event.index

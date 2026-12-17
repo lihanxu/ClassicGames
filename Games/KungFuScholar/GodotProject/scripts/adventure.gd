@@ -31,6 +31,10 @@ var pause_button: Button
 var notice := ""
 var notice_left := 0.0
 var started := false
+var profile := preload("res://scripts/trial_progress.gd").new()
+var record: Dictionary
+var reading := 0
+var chapters: Array = []
 
 func _ready():
     var problem := trial.validate() if trial else "缺少关卡配置"
@@ -61,13 +65,21 @@ func _ready():
     wind.position.x = 3200
     court.add_child(wind)
     super()
+    profile.open(get_tree())
+    record = profile.route(trial.id)
+    if record.best > 0:
+        get_tree().set_meta(trial.best_key(), int(record.best))
+    get_tree().set_meta("trial_muted", profile.data.muted)
+    scroll.answered.connect(_remember)
     add_child(effects)
     player.sprite.animation_changed.connect(func():
         if player.sprite.animation == &"jump":
             effects.play("jump"))
     player.charge_changed.connect(func(ready):
         if ready:
-            effects.play("charge"))
+            effects.play("charge")
+        elif started:
+            _checkpoint())
     training_dummy.streak_changed.connect(func(count, _duration):
         if count > 0:
             effects.play("hit"))
@@ -139,6 +151,8 @@ func _build_status():
     sound_button.position = pause_button.position - Vector2(137,0)
     sound_button.pressed.connect(func():
         effects.toggle()
+        profile.data.muted = effects.muted
+        _checkpoint()
         _update_sound_icon())
     combo_label.position.y = 105
     _update_goal()
@@ -147,17 +161,151 @@ func _update_sound_icon():
     sound_button.icon = preload("res://assets/controls/muted.svg") if effects.muted else preload("res://assets/controls/sound.svg")
     sound_button.accessibility_name = "开启音效" if effects.muted else "关闭音效"
 
+func _signature() -> String:
+    return "%s/%s/%s/%s" % [trial.seal_text, trial.first_poem, trial.lookout_x > 0, trial.puppet_x > 0]
+
+func _can_continue() -> bool:
+    var run: Dictionary = record.run
+    return run.get("route") == _signature() and Step.has(run.get("stage", "")) and run.seals.size() == saved.size()
+
+func _write():
+    if not profile.save():
+        if profile.warning.is_empty():
+            profile.warning = "保存失败，请检查可用空间"
+        _notify(profile.warning, 3.0)
+
+func _checkpoint():
+    if not started:
+        return
+    var fallen: bool = player.health <= 0
+    record.run = {
+        "route": _signature(), "stage": Step.keys()[step], "seals": saved.duplicate(),
+        "hurt": hurt, "attempts": attempts + int(fallen), "time": elapsed,
+        "health": player.max_health if fallen else player.health,
+        "charged": player.charged and not fallen, "poem": scroll.VERSES[scroll.verse][0],
+        "paper": lookout != null and lookout.page_found,
+    }
+    _write()
+
+func _notification(what: int):
+    if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST] and started and is_node_ready():
+        if not menu.visible and not scroll.visible and what != NOTIFICATION_WM_CLOSE_REQUEST:
+            _action("pause")
+        else:
+            _checkpoint()
+
+func _remove_post():
+    training_dummy.durability = 0
+    training_dummy.get_node("Body").set_deferred("disabled", true)
+    training_dummy.hide()
+    training_dummy.set_physics_process(false)
+
+func _continue_run():
+    var run: Dictionary = record.run
+    step = Step[run.stage]
+    saved.assign(run.seals)
+    hurt = int(run.hurt)
+    attempts = int(run.attempts)
+    elapsed = run.time
+    player.health = int(run.health)
+    player.charged = run.charged
+    _show_charge(player.charged)
+    scroll.start_with(run.poem)
+    if step > Step.POST:
+        _remove_post()
+    if lookout:
+        lookout.page_found = run.paper
+        lookout.read = step > Step.LOOKOUT
+    if trial.puppet_x > 0 and step > Step.PUPPET:
+        puppet.hp = 0
+        puppet.phase = puppet.Phase.DOWN
+        puppet.body.set_deferred("disabled", true)
+        puppet.hide()
+    var x := 640.0
+    match step:
+        Step.TRAIL: x = trial.trail_start
+        Step.LOOKOUT: x = trial.lookout_x - 550
+        Step.PUPPET: x = trial.puppet_x - 480
+        Step.GUARD: x = trial.guard_start
+        Step.EXIT:
+            guardian.hp = 0
+            guardian.body.set_deferred("disabled", true)
+            guardian.hide()
+            x = trial.boss_x + 120
+    player.position = Vector2(x, floor_y)
+    player.get_node("Camera2D").reset_smoothing()
+    immune = 1.0
+    _update_goal()
+    _action("resume")
+
 func _home():
     ui.hide()
-    var best := int(get_tree().get_meta(trial.best_key(), 0))
     var line := trial.opening
-    if best > 0:
-        line = "本次最快   %02d分%02d秒    试试无伤通关" % [floori(best/60.0), best%60]
-    menu.present("start","功夫学家","破木桩    集字印    战师父",line,
-        [["开始闯关","start"],["自由练功","practice"]])
+    var options := [["开始闯关","start"], ["自由练功","practice"]]
+    if record.best > 0:
+        line = "最快 %02d分%02d秒    最多 %d 枚金印" % [floori(record.best/60.0), int(record.best)%60, record.medals]
+        options.append(["我的拳谱","book"])
+    if _can_continue():
+        var names := ["破桩","集印","登高","破阵","问武","山门"]
+        line = "上次停在%s    字印 %d / %d" % [names[Step[record.run.stage]], record.run.seals.count(true), saved.size()]
+        options[0] = ["继续闯关","continue"]
+        options.resize(2)
+        options.append(["重新开始","restart"])
+    elif not record.run.is_empty():
+        line = "路线有变，请重新开始本关"
+    if not profile.warning.is_empty():
+        line = profile.warning
+    menu.present("start","功夫学家","破木桩    集字印    战师父",line,options)
+
+func _remember(title: String, correct: bool):
+    if not record.poems.has(title):
+        record.poems.append(title)
+    if not correct:
+        record.poems.erase(title)
+        record.poems.push_front(title)
+    _write()
+
+func _return_to_court(solved: bool):
+    super(solved)
+    if solved:
+        _checkpoint()
+
+func _book():
+    chapters.clear()
+    if record.medals > 0:
+        chapters.append(["竹影拳谱", "蓄力破盾，落地连打三拳", "补全诗句蓄力，靠近对手再出拳"])
+    if record.paper:
+        chapters.append(["竹影画笺", "风一过，竹影弯下去又弹回来。", "在观景台下拾得"])
+    for title in record.poems:
+        for poem in scroll.VERSES:
+            if title == poem[0]:
+                chapters.append([title, poem[2] + "，" + poem[3] + "。", "唐    " + poem[1] + "    " + poem[4]])
+    if chapters.is_empty():
+        chapters.append(["我的拳谱", "还没有读过的诗", "点卷轴答题，诗句会记录在这里"])
+    reading = 0
+    _show_chapter()
+
+func _show_chapter():
+    var item: Array = chapters[reading]
+    var back := ["返回", "pause" if started else "home"]
+    var options := [["下一页","next"], back] if chapters.size() > 1 else [back]
+    menu.present("book", item[0], item[1], item[2], options)
+    menu.chapter.text = "我的拳谱    %d / %d" % [reading + 1, chapters.size()]
 
 func _action(action: String):
+    menu.chapter.text = trial.chapter
     match action:
+        "book":
+            _book()
+        "next":
+            reading = (reading + 1) % chapters.size()
+            _show_chapter()
+        "continue":
+            _continue_run()
+        "restart":
+            menu.present("restart", "重新开始", "要放弃本局进度吗？", "拳谱、画笺和最佳成绩会保留", [["取消","cancel"], ["重新开始","start"]])
+        "cancel":
+            _home()
         "read":
             page += 1
             if page < trial.lookout_lines.size():
@@ -174,7 +322,8 @@ func _action(action: String):
             if not started or scroll.visible or menu.visible:
                 return
             ui.hide()
-            menu.present("pause","小憩片刻",hint.text,"本局用时  " + _time(),[["继续闯关","resume"],MENU])
+            _checkpoint()
+            menu.present("pause","小憩片刻",hint.text,"本局用时  " + _time(),[["继续闯关","resume"],MENU,["我的拳谱","book"]])
         "retry":
             attempts += 1
             player.health = player.max_health
@@ -196,6 +345,7 @@ func _action(action: String):
             pulse = -1
             cooldown = 2.5
             immune = 1.0
+            _checkpoint()
             _notify("继续挑战，加油！")
             ui.show()
         "replay":
@@ -205,6 +355,7 @@ func _action(action: String):
             started = true
             ui.show()
             if action == "start":
+                _checkpoint()
                 effects.play("seal")
 
 func _time() -> String:
@@ -283,7 +434,10 @@ func _read_page():
 
 func _leave_lookout():
     lookout.read = true
+    if not record.poems.has(trial.first_poem):
+        record.poems.append(trial.first_poem)
     step = Step.PUPPET if trial.puppet_x > 0 else Step.GUARD
+    _checkpoint()
     effects.play("charge")
     ui.show()
     _notify("记住这句诗，点卷轴可为竹影拳蓄力", 2.5)
@@ -292,6 +446,8 @@ func _lookout_tick():
     var dx := player.position.x - trial.lookout_x
     if not lookout.page_found and absf(dx) <= 46 and player.position.y > 640:
         lookout.page_found = true
+        record.paper = true
+        _checkpoint()
         effects.play("seal")
         path.burst(Vector2(trial.lookout_x, floor_y-48), Color("#ffe682"))
         _notify("拾得画笺    竹影", 1.6)
@@ -318,6 +474,7 @@ func _puppet_hit(dealt: int):
     _notify("击中木偶    -%d" % dealt, 0.45)
     if puppet.hp == 0:
         step = Step.GUARD
+        _checkpoint()
         _notify("木偶停下了，前往擂台挑战师父", 1.6)
 
 func _damage():
@@ -328,6 +485,7 @@ func _damage():
     guard_combo = 0
     combo_label.hide()
     hurt += 1
+    _checkpoint()
     effects.play("hurt")
     path.burst(player.position + Vector2(0,-65), Color("#ff6644"))
     immune = 1.5
@@ -351,6 +509,7 @@ func _on_guard_hit(dealt: int):
         step = Step.EXIT
         pulse = -1
         effects.play("charge")
+        _checkpoint()
         _notify(trial.closing, 2.4)
 
 func _guard_tick(delta: float):
@@ -391,9 +550,8 @@ func _physics_process(delta: float):
             player.position.x = minf(player.position.x,trial.post_limit())
             if training_dummy.durability == 0:
                 step = Step.TRAIL
-                training_dummy.get_node("Body").set_deferred("disabled",true)
-                training_dummy.hide()
-                training_dummy.set_physics_process(false)
+                _remove_post()
+                _checkpoint()
                 path.burst(training_dummy.position + Vector2(0,-62),Color("#ffdb68"))
                 effects.play("seal")
                 combo_label.hide()
@@ -405,6 +563,8 @@ func _physics_process(delta: float):
                     continue
                 if absf(player.position.x-trial.seals[i]) < 76 and player.position.y <= 572:
                     saved[i] = true
+                    if saved.has(false):
+                        _checkpoint()
                     effects.play("seal")
                     path.burst(Vector2(trial.seals[i],447),Color("#ffe682"))
                     _notify("收集字印    %s    %d / %d" % [trial.seal_text[i], saved.count(true), saved.size()],0.8)
@@ -417,6 +577,7 @@ func _physics_process(delta: float):
                 else:
                     step = Step.PUPPET if trial.puppet_x > 0 else Step.GUARD
                     _notify("字印集齐！前方有机关木偶" if step == Step.PUPPET else "字印集齐！点卷轴答题，向右破盾", 1.8)
+                _checkpoint()
         Step.PUPPET:
             player.position.x = minf(player.position.x, trial.puppet_x - 75)
             puppet.tick(delta, player.position)
@@ -430,9 +591,14 @@ func _physics_process(delta: float):
                 var best := int(get_tree().get_meta(trial.best_key(), 0))
                 if best == 0 or int(elapsed) < best:
                     get_tree().set_meta(trial.best_key(), int(elapsed))
+                started = false
+                record.best = int(get_tree().get_meta(trial.best_key()))
+                record.medals = maxi(record.medals, stars)
+                record.run = {}
+                _write()
                 effects.play("clear")
                 menu.medals = stars
                 var mark := "    画笺已收" if lookout and lookout.page_found else ""
                 menu.present("won", trial.victory,"获得 %d 枚金印    用时 %s" % [stars,_time()],
-                    "集齐%s  受伤%d  重试%d%s" % [trial.seal_text, hurt, attempts, mark], [["再玩一次","replay"],MENU])
+                    "集齐%s  受伤%d  重试%d%s" % [trial.seal_text, hurt, attempts, mark], [["再玩一次","replay"],MENU,["我的拳谱","book"]])
     _update_goal()
