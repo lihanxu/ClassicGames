@@ -7,9 +7,9 @@ const KNOB_RADIUS := 46.0
 const TRAVEL := PAD_RADIUS - KNOB_RADIUS - 6.0
 const DEAD_ZONE := 22.0
 const HIT_SLOP := 9.0
-const GOLD := Color("#f5d18b")
+const RIM := Color("#f5d18b9c")
 const IVORY := Color("#fff2cb")
-const INK := Color("#092c2de8")
+const INK := Color("#092c2d")
 
 const FIST := preload("res://assets/controls/fist.svg")
 const LEAP := preload("res://assets/controls/leap.svg")
@@ -46,6 +46,7 @@ func _button(action: String, description: String, center: Vector2, extent: Vecto
 	key.expand_icon = true
 	key.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	key.icon = icon
+	key.add_theme_color_override("icon_normal_color", Color(1, 1, 1, 0.9))
 	key.focus_mode = FOCUS_NONE
 	key.mouse_filter = MOUSE_FILTER_IGNORE
 	key.toggle_mode = true
@@ -159,34 +160,32 @@ func _input(event: InputEvent) -> void:
 func _draw() -> void:
 	var center := pad_center()
 	var knob := center + _offset
-	draw_circle(center, PAD_RADIUS, Color("#082e30ab"), true, -1, true)
-	draw_circle(center, PAD_RADIUS - 1.5, GOLD, false, 3, true)
-	draw_circle(center, PAD_RADIUS - 9, Color("#ffdf997e"), false, 1.5, true)
-	draw_circle(center, TRAVEL, Color("#081e2740"), true, -1, true)
+	var active := _pad_finger >= 0
+	# Keep a single translucent layer over the scenery, without a filled shadow.
+	draw_circle(center, PAD_RADIUS, Color(INK, 0.38 if active else 0.28), true, -1, true)
+	draw_circle(center, PAD_RADIUS - 1, RIM, false, 2, true)
 	if _direction:
 		var angle := PI if _direction < 0 else 0.0
-		draw_arc(center, PAD_RADIUS - 3, angle - 0.65, angle + 0.65, 36, IVORY, 6, true)
-	draw_circle(knob + Vector2(0, 3), KNOB_RADIUS + 2, Color("#071d2399"), true, -1, true)
-	draw_circle(knob, KNOB_RADIUS, Color("#ffcc70") if _pad_finger >= 0 else GOLD, true, -1, true)
-	draw_circle(knob, KNOB_RADIUS - 6, Color("#956132"), false, 2, true)
-	draw_circle(knob, 13, Color("#aa7135"), false, 3, true)
-	draw_circle(knob, 6, Color("#aa7135"), true, -1, true)
+		draw_arc(center, PAD_RADIUS - 3, angle - 0.65, angle + 0.65, 36, IVORY, 5, true)
+	var tint := Color("#ffcc70d9") if active else Color("#f5d18ba3")
+	draw_circle(knob, KNOB_RADIUS, tint, true, -1, true)
+	draw_circle(knob, KNOB_RADIUS - 1, IVORY if active else RIM, false, 2, true)
+	draw_circle(knob, 12, Color("#78462599"), false, 3, true)
+	draw_circle(knob, 5, Color("#78462599"), true, -1, true)
 
 func _draw_face(face: Node2D, key: Button) -> void:
 	var pos := key.size / 2
 	var radius := key.size.x / 2
 	var powered := _charged and key != $jump
-	var fill := INK
+	var fill := Color(INK, 0.48)
 	if key == $attack:
-		fill = Color("#ac311ff2")
+		fill = Color("#ac311f99")
 	elif key == $skill:
-		fill = Color("#116652ed")
+		fill = Color("#08544491")
 	if powered:
 		face.draw_circle(pos, radius + 5, Color("#ffc54d"), false, 4, true)
 	if key.button_pressed:
 		radius -= 4
-		fill = Color("#d76a22") if key == $attack or powered else Color("#218779")
-	face.draw_circle(pos + Vector2(0, 4), radius + 2, Color("#071d2399"), true, -1, true)
+		fill = Color("#d76a22d9") if key == $attack or powered else Color("#218779d9")
 	face.draw_circle(pos, radius, fill, true, -1, true)
-	face.draw_circle(pos, radius - 1.5, IVORY if key.button_pressed else GOLD, false, 3, true)
-	face.draw_circle(pos, radius - 8, Color("#ffdf997e"), false, 1.5, true)
+	face.draw_circle(pos, radius - 1, IVORY if key.button_pressed else RIM, false, 2, true)

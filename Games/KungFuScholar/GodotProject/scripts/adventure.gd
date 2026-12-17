@@ -96,7 +96,9 @@ func _build_status():
     pause_button.size = Vector2(124,64)
     pause_button.focus_mode = Control.FOCUS_NONE
     for state in ["normal", "pressed", "hover"]:
-        var style := _style(Color("#218779") if state == "pressed" else Color("#103833ed"), 32, 2)
+        var style := _style(Color("#218779d9") if state == "pressed" else Color("#092c2d91"), 32, 2)
+        style.border_color = TouchControls.IVORY if state == "pressed" else TouchControls.RIM
+        style.shadow_size = 0
         style.set_content_margin_all(11)
         pause_button.add_theme_stylebox_override(state, style)
     ui.add_child(pause_button)
