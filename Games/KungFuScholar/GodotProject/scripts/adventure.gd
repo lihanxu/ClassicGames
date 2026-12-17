@@ -1,11 +1,14 @@
 extends "res://scripts/main.gd"
 
-enum Step { POST, TRAIL, PUPPET, GUARD, EXIT }
+enum Step { POST, TRAIL, LOOKOUT, PUPPET, GUARD, EXIT }
 const TrialDefinition := preload("res://scripts/trial_definition.gd")
 @export var trial: TrialDefinition
 const MENU := ["回到首页", "home"]
 
 var menu := preload("res://scripts/trial_menu.gd").new()
+const Lookout := preload("res://scripts/lookout.gd")
+var lookout: Lookout
+var page := 0
 var puppet := preload("res://scripts/puppet.gd").new()
 var guardian := preload("res://scripts/guardian.gd").new()
 var path := preload("res://scripts/trial_path.gd").new()
@@ -70,6 +73,10 @@ func _ready():
             effects.play("hit"))
     path.level = self
     add_child(path)
+    if trial.lookout_x > 0:
+        lookout = Lookout.new()
+        lookout.position = Vector2(trial.lookout_x, floor_y)
+        add_child(lookout)
     if trial.puppet_x > 0:
         add_child(puppet)
         puppet.position = Vector2(trial.puppet_x, 660)
@@ -151,6 +158,14 @@ func _home():
 
 func _action(action: String):
     match action:
+        "read":
+            page += 1
+            if page < trial.lookout_lines.size():
+                _read_page()
+            else:
+                _leave_lookout()
+        "skip":
+            _leave_lookout()
         "practice":
             get_tree().change_scene_to_file.call_deferred("res://scenes/main/main.tscn")
         "home":
@@ -215,6 +230,14 @@ func _update_goal():
             var next := saved.find(false)
             var direction := "向左" if next >= 0 and player.position.x > trial.seals[next] + 55 else "向右"
             goal = "%s跑跳，越过滚轮收集字印    %d / %d" % [direction, saved.count(true), saved.size()]
+        Step.LOOKOUT:
+            ui.get_node("CourtTitle").text = "二    登高"
+            var dx := player.position.x - trial.lookout_x
+            goal = "跳上左边的矮台，再跳到诗印处"
+            if dx > -100 and player.position.y > 600:
+                goal = "回到左侧矮台，分两次跳上去"
+            elif player.position.y <= 570:
+                goal = "向右跳上高台，找回诗句"
         Step.PUPPET:
             ui.get_node("CourtTitle").text = "二    破阵"
             goal = "靠近木偶，跳过横扫再出拳"
@@ -250,6 +273,36 @@ func _control_clearance(center: Vector2) -> float:
 
 func wheel_x(index: int) -> float:
     return trial.seals[index] + trial.wheel_travel * sin(clock * (1.7 + index*0.5) + index * 2)
+
+func _read_page():
+    ui.hide()
+    var poem: Array = scroll.VERSES[scroll.verse]
+    var text: String = poem[2] + "，" + poem[3] + "。"
+    var next := "继续" if page + 1 < trial.lookout_lines.size() else "下山试招"
+    menu.present("lookout", "登高望远", text, trial.lookout_lines[page], [[next, "read"], ["跳过", "skip"]])
+
+func _leave_lookout():
+    lookout.read = true
+    step = Step.PUPPET if trial.puppet_x > 0 else Step.GUARD
+    effects.play("charge")
+    ui.show()
+    _notify("记住这句诗，点卷轴可为竹影拳蓄力", 2.5)
+
+func _lookout_tick():
+    var dx := player.position.x - trial.lookout_x
+    if not lookout.page_found and absf(dx) <= 46 and player.position.y > 640:
+        lookout.page_found = true
+        effects.play("seal")
+        path.burst(Vector2(trial.lookout_x, floor_y-48), Color("#ffe682"))
+        _notify("拾得画笺    竹影", 1.6)
+    if step != Step.LOOKOUT:
+        return
+    player.position.x = minf(player.position.x, trial.lookout_x + 260)
+    if player.is_on_floor() and absf(dx) < 92 and absf(player.position.y - (floor_y + Lookout.UPPER.y)) < 3:
+        player.velocity = Vector2.ZERO
+        scroll.start_with(trial.first_poem)
+        page = 0
+        _read_page()
 
 func _sweep():
     effects.play("wave")
@@ -329,6 +382,10 @@ func _physics_process(delta: float):
     immune = maxf(0,immune-delta)
     notice_left = maxf(0,notice_left-delta)
     player.sprite.modulate = Color("#ffad95") if immune > 0 and int(immune*10)%2 else Color.WHITE
+    if lookout and step in [Step.LOOKOUT, Step.PUPPET, Step.GUARD, Step.EXIT]:
+        _lookout_tick()
+        if menu.visible:
+            return
     match step:
         Step.POST:
             player.position.x = minf(player.position.x,trial.post_limit())
@@ -354,8 +411,12 @@ func _physics_process(delta: float):
                 elif absf(player.position.x-wheel_x(i)) < 48 and player.position.y > 601:
                     _damage()
             if not saved.has(false):
-                step = Step.PUPPET if trial.puppet_x > 0 else Step.GUARD
-                _notify("字印集齐！前方有机关木偶" if step == Step.PUPPET else "字印集齐！点卷轴答题，向右破盾", 1.8)
+                if lookout:
+                    step = Step.LOOKOUT
+                    _notify("欲穷千里目……登上观景台找下句", 2.2)
+                else:
+                    step = Step.PUPPET if trial.puppet_x > 0 else Step.GUARD
+                    _notify("字印集齐！前方有机关木偶" if step == Step.PUPPET else "字印集齐！点卷轴答题，向右破盾", 1.8)
         Step.PUPPET:
             player.position.x = minf(player.position.x, trial.puppet_x - 75)
             puppet.tick(delta, player.position)
@@ -371,6 +432,7 @@ func _physics_process(delta: float):
                     get_tree().set_meta(trial.best_key(), int(elapsed))
                 effects.play("clear")
                 menu.medals = stars
+                var mark := "    画笺已收" if lookout and lookout.page_found else ""
                 menu.present("won", trial.victory,"获得 %d 枚金印    用时 %s" % [stars,_time()],
-                    "集齐%s    受伤 %d 次    重试 %d 次" % [trial.seal_text, hurt, attempts], [["再玩一次","replay"],MENU])
+                    "集齐%s  受伤%d  重试%d%s" % [trial.seal_text, hurt, attempts, mark], [["再玩一次","replay"],MENU])
     _update_goal()

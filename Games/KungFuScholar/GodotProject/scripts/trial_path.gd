@@ -44,6 +44,8 @@ func _draw():
         _barrier(trial.post_limit() + 60, "破桩通行")
     if level.step == level.Step.TRAIL:
         _barrier(trial.trail_limit() + 60, "集齐字印")
+    if level.step == level.Step.LOOKOUT:
+        _barrier(trial.lookout_x + 320, "登台读诗")
     for i in trial.seals.size():
         if level.saved[i]:
             continue

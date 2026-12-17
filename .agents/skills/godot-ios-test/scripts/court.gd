@@ -312,6 +312,26 @@ func trial():
         finger(0, "move_right", false)
         await tick(6)
     check(scene.saved.count(true) == 3, "Three seals")
+    await walk_to(scene.trial.lookout_x - 430)
+    await shot("lookout")
+    for frames in [34, 39]:
+        finger(0, "move_right", true)
+        finger(1, "jump", true)
+        await tick(4)
+        finger(1, "jump", false)
+        await tick(frames - 4)
+        finger(0, "move_right", false)
+        await tick(25)
+    check(scene.menu.mode == "lookout" and scene.menu.message.text.contains("更上一层楼"), "Poem on summit")
+    await shot("story")
+    if scene.menu.mode != "lookout":
+        return
+    var paused_time: float = scene.elapsed
+    await button_tap(scene.menu.buttons[0])
+    check(scene.elapsed == paused_time and scene.page == 1, "Story paused")
+    for i in 2:
+        await button_tap(scene.menu.buttons[0])
+    check(scene.step == scene.Step.PUPPET and scene.lookout.read and not scene.lookout.page_found, "Optional page")
     var foe = scene.puppet
     await walk_to(scene.trial.puppet_x - 80)
     check(foe.phase == foe.Phase.RAISE, "Puppet warning")

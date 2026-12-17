@@ -16,6 +16,8 @@ extends Resource
 @export var trail_start: float
 @export var seal_text: String
 @export var seals: PackedFloat32Array
+@export var lookout_x := 0.0
+@export var lookout_lines: PackedStringArray
 @export var puppet_x := 0.0
 @export var guard_start: float
 @export var boss_x: float
@@ -33,6 +35,8 @@ func post_limit() -> float:
     return trail_start - 50
 
 func trail_limit() -> float:
+    if lookout_x > 0:
+        return lookout_x - 740
     return puppet_x - 1030 if puppet_x > 0 else guard_start - 270
 
 func validate() -> String:
@@ -54,6 +58,13 @@ func validate() -> String:
         if not is_finite(x) or x - previous < 380:
             return "字印须向右排列，并为助跑和落地留足距离"
         previous = x
+    if lookout_x > 0:
+        var next := puppet_x if puppet_x > 0 else guard_start
+        if next < lookout_x + 920 or lookout_lines.size() < 2:
+            return "观景台须提供两句对白，并距下一段至少 920"
+        for line in lookout_lines:
+            if line.strip_edges().is_empty() or line.length() > 20:
+                return "观景台对白应为 1 至 20 字"
     if puppet_x != 0 and (puppet_x <= post_x or guard_start - puppet_x < 520):
         return "木偶与守关检查点之间至少留 520"
     if trail_limit() - previous < 210 or boss_x - guard_start < 400:

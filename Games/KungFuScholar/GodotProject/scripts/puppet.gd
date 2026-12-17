@@ -22,6 +22,7 @@ var left := 0.0
 var hp := MAX_HP
 var impact := 0.0
 var clock := 0.0
+var label_offset := 0.0
 var body := CollisionShape2D.new()
 
 func _ready():
@@ -43,6 +44,7 @@ func reset():
 
 func tick(delta: float, feet: Vector2) -> void:
     clock += delta
+    label_offset = 112 if feet.y < 580 and absf(position.x - feet.x) < 190 else 0
     impact = maxf(0, impact - delta)
     left = maxf(0, left - delta)
     queue_redraw()
@@ -136,6 +138,7 @@ func _draw():
     _joint(pivot, 14, JADE)
     _joint(hand, 24, RED)
     draw_set_transform(Vector2.ZERO)
+    draw_set_transform(Vector2(label_offset, 0))
     var caption := "破绽    出拳" if open else "横扫    起跳" if raising else "机关木偶"
     draw_rect(Rect2(-92,-257,184,52), RED if raising else JADE)
     draw_rect(Rect2(-92,-257,184,52), BRASS, false, 2)

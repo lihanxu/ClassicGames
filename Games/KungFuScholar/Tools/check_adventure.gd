@@ -99,7 +99,28 @@ func run() -> void:
         touch(0,"move_right",false)
         await tick(5)
     print("Collected: ",game.saved," hp=",player.health)
-    check(game.step == game.Step.PUPPET and game.saved.count(true) == 3, "All seals")
+    check(game.step == game.Step.LOOKOUT and game.saved.count(true) == 3, "All seals")
+    await walk(game.trial.lookout_x + 240)
+    check(game.lookout.page_found and game.step == game.Step.LOOKOUT, "Underpass collectible")
+    touch(0, "move_left", true)
+    for i in 170:
+        if player.position.x <= game.trial.lookout_x - 430:
+            break
+        await tick(1)
+    touch(0, "move_left", false)
+    await tick(4)
+    for frames in [34, 39]:
+        touch(0, "move_right", true)
+        touch(1, "jump", true)
+        await tick(4)
+        touch(1, "jump", false)
+        await tick(frames - 4)
+        touch(0, "move_right", false)
+        await tick(25)
+    check(paused and game.menu.mode == "lookout" and game.menu.message.text.contains("更上一层楼"), "Poem above the trail")
+    if game.menu.mode == "lookout":
+        await option(game.menu.buttons[1])
+    check(game.step == game.Step.PUPPET and game.lookout.read and not paused, "Skip keeps progress")
     await walk(game.trial.puppet_x - 80)
     var foe = game.puppet
     var before := player.position.x

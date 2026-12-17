@@ -20,11 +20,11 @@ ROOT = Path.cwd()
 if (ROOT / "Games/KungFuScholar/GodotProject/project.godot").is_file():
     ROOT = ROOT / "Games/KungFuScholar"
 CHECKS = ("player", "training", "fullscreen", "skill", "adventure")
-SHOTS = {"trial": ["title", "lesson", "wheel", "lost", "seals", "puppet", "sweep", "guardian", "warning", "gate", "victory",
+SHOTS = {"trial": ["title", "lesson", "wheel", "lost", "seals", "lookout", "story", "puppet", "sweep", "guardian", "warning", "gate", "victory",
                   "ferry", "spring", "ferry_won"],
          "skill": ["poem", "correct", "ready", "power"],
          "training": ["combo", "jump", "reverse", "edge_left", "edge_right", "buffered"]}
-REQUIRED = {"trial": ["Entry", "Slide to reverse", "Stationary skill target", "Skill contrast restored", "Post cleared", "Failure screen", "Retry", "Three seals", "Puppet warning", "Sweep dodged", "Three punch finish", "Shield blocked",
+REQUIRED = {"trial": ["Entry", "Slide to reverse", "Stationary skill target", "Skill contrast restored", "Post cleared", "Failure screen", "Retry", "Three seals", "Poem on summit", "Story paused", "Optional page", "Puppet warning", "Sweep dodged", "Three punch finish", "Shield blocked",
                       "Shield down", "Guardian defeated", "Trial won", "Fresh replay",
                       "Ferry data", "Ferry post", "Ferry seals", "Ferry poem", "Ferry won", "Separate best times"],
             "skill": ["Complete poem", "Charge ready", "Hit 1 to 20", "Charge spent"],
