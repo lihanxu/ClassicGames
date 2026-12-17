@@ -51,5 +51,6 @@
 - [关卡计划和验收](Documents/GDD/bamboo-trial.md)
 - [验证记录](Documents/GDD/verification.md)
 - [发行前核对表与首玩观察记录](Documents/GDD/release-checks.md)
+- [商店文案与送审准备](Documents/GDD/submission.md) · [隐私政策草稿](Documents/GDD/privacy-policy.md)
 
 ClassicGames 仓库里的 Swift 合集与 HTML5 版保持原入口。独立 Godot 工程位于 `Games/KungFuScholar`。在仓库根目录查看 `.agents/skills/godot-ios-test/SKILL.md`，执行 `python3 .agents/skills/godot-ios-test/scripts/run.py headless` 即可无窗口验证。iOS 需要与 Godot 版本匹配的模板和 Xcode。真机签名从本机 `KFS_TEAM_ID` 读取，避免提交签名、设备日志和构建产物。
