@@ -63,7 +63,7 @@ func check_hud() -> void:
 
 func check_court() -> void:
     var camera: Camera2D = player.get_node("Camera2D")
-    var valley: Sprite2D = current_scene.get_node("BambooCourt/Dawn/Valley")
+    var valley = current_scene.get_node("BambooCourt/Dawn/Valley")
     var bamboo: Sprite2D = current_scene.get_node("BambooCourt/Forest/West")
     var paving: Node2D = current_scene.get_node("BambooCourt/Paving")
     var left_edges: Vector3
@@ -79,7 +79,7 @@ func check_court() -> void:
         var half_width := view.x / (2.0 * camera.zoom.x)
         var limit := camera.limit_left + half_width if side < 0 else camera.limit_right - half_width
         check(absf(center.x - limit) < 1.0, "Horizontal limit")
-        var sky := valley.get_global_transform_with_canvas() * valley.get_rect()
+        var sky: Rect2 = valley.get_global_transform_with_canvas() * valley.get_rect()
         var floor_rect := Rect2()
         for tile: Sprite2D in paving.get_children():
             if not tile.visible:

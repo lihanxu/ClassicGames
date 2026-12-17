@@ -121,15 +121,15 @@ func shot(id: String):
         check(false, "Empty capture " + id)
         return
     check(image.get_size() == DisplayServer.window_get_size(), "Framebuffer " + str(image.get_size()))
-    if id == "gate":
+    if id in ["trailhead", "lookout", "pavilion", "sun", "crane", "blossom", "badger", "guardian", "gate"]:
         var clear: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color")
         var uncovered := 0
         for x in range(0, image.get_width(), 12):
-            for y in range(0, image.get_height() / 2, 12):
+            for y in range(0, int(image.get_height() * 0.65), 12):
                 var pixel := image.get_pixel(x, y)
                 if absf(pixel.r - clear.r) < 0.006 and absf(pixel.g - clear.g) < 0.006 and absf(pixel.b - clear.b) < 0.006:
                     uncovered += 1
-        check(uncovered < 20, "Valley covers gate")
+        check(uncovered < 20, "Valley covers " + id)
     if id.begins_with("edge"):
         var covered := true
         for x in range(0, image.get_width(), 5):
@@ -408,7 +408,14 @@ func trial():
     check(scene.menu.mode == "letter" and get_tree().paused, "Wet letter")
     await shot("letter")
     await button_tap(scene.menu.buttons[0])
+    # A menu selection can run several physics ticks before the first HUD
+    # frame, especially on the software renderer. Wait for an actual view.
+    if rendered:
+        await RenderingServer.frame_post_draw
+    check(scene.ui.is_visible_in_tree() and not get_tree().paused, "Visible movement HUD")
     await walk_to(400)
+    record("First run x=%.2f viewport=%s" % [player.position.x,scene.ui.size])
+    check(absf(player.position.x - 400) <= 7, "Reach root takeoff")
     await shot("trailhead")
     finger(0, "move_right", true)
     finger(1, "jump", true)

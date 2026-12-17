@@ -146,7 +146,7 @@ func run() -> void:
         await check_court()
         # Sweep the longer adventure camera range as well as the training court.
         var trial = preload("res://data/trials/bamboo.tres")
-        var valley: Sprite2D = current_scene.get_node("BambooCourt/Dawn/Valley")
+        var valley = current_scene.get_node("BambooCourt/Dawn/Valley")
         var camera: Camera2D = player.get_node("Camera2D")
         var previous: int = current_scene.court_width
         current_scene.court_width = trial.length
@@ -156,7 +156,7 @@ func run() -> void:
             camera.reset_smoothing()
             camera.force_update_scroll()
             await tick(2)
-            var sky := valley.get_global_transform_with_canvas() * valley.get_rect()
+            var sky: Rect2 = valley.get_global_transform_with_canvas() * valley.get_rect()
             check(sky.position.x <= 0 and sky.end.x >= view.x, "Gate background %s at %s on %s" % [sky, point, pixels])
         current_scene.court_width = previous
         player.position = Vector2(640, 660)

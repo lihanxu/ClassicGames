@@ -2,7 +2,7 @@ extends Node2D
 
 func fit_view(view_width: float, margin: int, length: int) -> void:
 	_fit_paving(margin, length)
-	var valley: Sprite2D = $Dawn/Valley
+	var valley = $Dawn/Valley
 	var dawn: Parallax2D = $Dawn
 
 	# The distant layer only travels a fraction of the camera's range.

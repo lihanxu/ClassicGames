@@ -6,6 +6,7 @@
 [ext_resource type="Texture2D" path="res://assets/environments/bamboo/banner.png" id="4_banner"]
 [ext_resource type="Script" path="res://scripts/bamboo_leaves.gd" id="5_wind"]
 [ext_resource type="Script" path="res://scripts/bamboo_court.gd" id="6_court"]
+[ext_resource type="Script" path="res://scripts/valley.gd" id="7_sky"]
 
 [node name="BambooCourt" type="Node2D"]
 texture_filter = 4
@@ -14,11 +15,11 @@ script = ExtResource("6_court")
 [node name="Dawn" type="Parallax2D" parent="."]
 scroll_scale = Vector2(0.1, 1)
 
-[node name="Valley" type="Sprite2D" parent="Dawn"]
+[node name="Valley" type="Node2D" parent="Dawn"]
 position = Vector2(-6, 138)
 scale = Vector2(0.74, 0.74)
+script = ExtResource("7_sky")
 texture = ExtResource("1_valley")
-centered = false
 
 [node name="Forest" type="Parallax2D" parent="."]
 scroll_scale = Vector2(0.65, 1)
