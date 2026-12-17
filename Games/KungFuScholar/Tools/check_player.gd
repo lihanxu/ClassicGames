@@ -99,6 +99,64 @@ func check_court() -> void:
         check(sky.encloses(Rect2(0, 0, view.x, floor_rect.position.y)), "Valley fills the view")
         check(floor_rect.position.x <= 0 and floor_rect.end.x >= view.x and floor_rect.end.y >= view.y, "Terrace fills the view")
 
+func check_jump_timing() -> void:
+    # A second tap during ascent should neither boost the jump nor survive to landing.
+    touch(0, "jump", true)
+    await tick(3)
+    touch(0, "jump", false)
+    var rising := player.velocity.y
+    touch(0, "jump", true)
+    await tick(3)
+    check(player.velocity.y > rising, "No second jump while rising")
+    await tick(62)
+    check(player.is_on_floor(), "Held jump and expired buffer do not repeat")
+    touch(0, "jump", false)
+    await tick(2)
+
+    for interrupted in [false, true]:
+        touch(0, "jump", true)
+        await tick(3)
+        touch(0, "jump", false)
+        for i in 60:
+            if player.velocity.y > 0 and player.position.y > 620:
+                break
+            await tick(1)
+        check(not player.is_on_floor(), "Buffered tap precedes landing")
+        touch(0, "jump", true)
+        await tick(1)
+        touch(0, "jump", false)
+        if interrupted:
+            paused = true
+            await tick(2)
+            paused = false
+        await tick(9)
+        if interrupted:
+            check(player.is_on_floor(), "Pause clears the queued jump")
+        else:
+            check(player.velocity.y < 0 and not player.is_on_floor(), "Tap just before landing jumps")
+        await tick(58)
+
+    # The top of the practice post is a real platform with a 120 px drop.
+    for delay in [2, 8]:
+        player.position = current_scene.training_dummy.position - Vector2(0, 121)
+        player.velocity = Vector2.ZERO
+        await tick(6)
+        check(player.is_on_floor() and player.position.y < 541, "Stand on post")
+        touch(0, "move_right", true)
+        for i in 24:
+            await tick(1)
+            if not player.is_on_floor():
+                break
+        await tick(delay)
+        check(not player.is_on_floor(), "Walked off post")
+        touch(1, "jump", true)
+        await tick(2)
+        touch(1, "jump", false)
+        touch(0, "move_right", false)
+        check((player.velocity.y < 0) == (delay == 2), "Ledge grace has a deadline")
+        await tick(75)
+    player.position.x = 640
+
 func run() -> void:
     change_scene_to_file("res://scenes/main/main.tscn")
     await scene_changed
@@ -159,6 +217,7 @@ func run() -> void:
     check(sprite.animation == &"attack", "Touch attack")
     touch(0, "attack", false)
     await tick(30)
+    await check_jump_timing()
     await check_court()
     for scene in ["res://player.tscn", "res://scenes/player/player.tscn"]:
         change_scene_to_file(scene)

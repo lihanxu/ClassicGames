@@ -167,6 +167,41 @@ func skill():
     await strike(20, 1, "power")
     check(not player.charged, "Charge spent")
 
+func jump_assist():
+    # Start on the far right, well away from the post. Tap again just before contact.
+    finger(1, "jump", true)
+    await tick(3)
+    finger(1, "jump", false)
+    for i in 60:
+        if player.velocity.y > 0 and player.position.y > 620:
+            break
+        await tick(1)
+    check(not player.is_on_floor() and player.velocity.y > 0, "Tap before landing")
+    finger(1, "jump", true)
+    await tick(1)
+    finger(1, "jump", false)
+    await tick(12)
+    check(player.velocity.y < 0 and not player.is_on_floor(), "Buffered jump")
+    await shot("buffered")
+    await tick(60)
+    check(player.is_on_floor(), "Single buffered jump")
+    player.position = post.position - Vector2(0,121)
+    player.velocity = Vector2.ZERO
+    await tick(10)
+    check(player.is_on_floor() and player.position.y < 541, "On post")
+    finger(0, "move_right", true)
+    for i in 24:
+        await tick(1)
+        if not player.is_on_floor():
+            break
+    await tick(2)
+    check(not player.is_on_floor() and player.velocity.y > 0, "Off post")
+    finger(1, "jump", true)
+    await tick(3)
+    finger(1, "jump", false)
+    check(player.velocity.y < 0, "Ledge jump")
+    finger(0, "move_right", false)
+
 func training():
     for i in range(1, 6):
         await strike(50 - i * 10, i, "combo" if i == 5 else "")
@@ -395,6 +430,7 @@ func run():
     if SUITE in ["training", "all"]:
         await approach()
         await training()
+        await jump_assist()
         await reset_court()
     await shot("court")
     record("DONE failures=%d" % errors)

@@ -4,6 +4,8 @@ signal skill_requested
 signal charge_changed(ready: bool)
 
 const POWER_FACTOR := 3
+const JUMP_BUFFER := 0.12
+const LEDGE_GRACE := 0.09
 
 @export var move_speed: float = 360.0
 @export var jump_velocity: float = -650.0
@@ -17,6 +19,8 @@ var health: int
 var gravity: float = float(ProjectSettings.get_setting("physics/2d/default_gravity"))
 var _hit_this_punch := false
 var _attack_buffer := 0.0
+var _jump_buffer := 0.0
+var _ledge_left := 0.0
 var charged := false
 
 func charge_punch() -> void:
@@ -30,21 +34,39 @@ func _ready() -> void:
         set_physics_process(false)
         $Camera2D.position.y = -75
 
+func _notification(what: int) -> void:
+    if what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+        _jump_buffer = 0
+        _ledge_left = 0
+        _attack_buffer = 0
+
 func _physics_process(delta: float) -> void:
     var skill := Input.is_action_just_pressed("skill")
     if skill and not charged:
         skill_requested.emit()
         return
-    if not is_on_floor():
+    var grounded := is_on_floor()
+    if not grounded:
         velocity.y += gravity * delta
 
     var direction := Input.get_axis("move_left", "move_right")
     velocity.x = direction * move_speed
     if direction != 0.0:
         sprite.flip_h = direction < 0.0
-    if Input.is_action_just_pressed("jump") and is_on_floor():
+    if Input.is_action_just_pressed("jump"):
+        _jump_buffer = JUMP_BUFFER
+    var jumping := _jump_buffer > 0 and (grounded or _ledge_left > 0)
+    if jumping:
         velocity.y = jump_velocity
+        _jump_buffer = 0
+        _ledge_left = 0
     move_and_slide()
+    _jump_buffer = maxf(0, _jump_buffer - delta)
+    # Only walking off an edge grants grace. A normal jump cannot grant another.
+    if grounded and not is_on_floor() and not jumping:
+        _ledge_left = LEDGE_GRACE
+    else:
+        _ledge_left = maxf(0, _ledge_left - delta)
     _attack_buffer = maxf(0.0, _attack_buffer - delta)
     if Input.is_action_just_pressed("attack") or skill:
         _attack_buffer = 0.18
