@@ -100,6 +100,13 @@ def validate(folder, run, suite, rendered):
             for marker in REQUIRED[case]:
                 if "PASS " + marker not in log:
                     raise RuntimeError("未验证 " + marker)
+    if suite == "all":
+        pictures.extend(["return_page", "west"])
+        for marker in ["Lookout page on return", "West page before lamps", "Book 竹影画笺", "Book 西檐画笺", "Victory pages 3"]:
+            if "PASS " + marker not in log:
+                raise RuntimeError("未验证 " + marker)
+    elif suite == "trial" and "PASS Victory pages 1" not in log:
+        raise RuntimeError("未核对画笺结算")
     pictures.append("court")
     if log.count("PASS Court ready") != scenes + 1:
         raise RuntimeError("缺少场景复位记录")

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>竹影三试 · 关卡路线与挑战</title>
+<style>
+:root {color-scheme:light;--ink:#143b35;--red:#a5341f;--line:#cdbb95;--paper:#fff8e8}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f4ebd6;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{width:min(1180px,94vw);margin:24px auto 40px}
+header,.strip,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small,.tools{font-size:14px;color:#525c52}
+h1,h2,h3{font-family:"Songti SC",STSong,serif;margin:0}
+h1{font-size:clamp(26px,3vw,40px);line-height:1.4}
+h2{font-size:29px}
+h3{font-size:17px;color:var(--red)}
+p{margin:.25em 0 .9em}
+.seal{border:2px solid var(--red);color:var(--red);padding:4px 10px;letter-spacing:3px;font-weight:bold}
+nav{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:20px 0 12px}
+button,a{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--paper);border-radius:5px;min-height:45px;padding:6px 10px}
+button:focus-visible,a:focus-visible{outline:3px solid #2167cc;outline-offset:2px}
+button:hover{border-color:var(--ink)}
+nav button{font-weight:bold;padding:11px 2px}
+nav span{display:block;font-size:13px;font-weight:400;letter-spacing:1px}
+button[aria-current=true]{background:var(--ink);color:white;border-color:var(--ink)}
+section{background:var(--paper);border:1px solid var(--line);padding:20px;display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:23px;align-items:start}
+figure{margin:0}
+img{width:100%;height:auto;display:block;border-radius:3px}
+figcaption{margin:12px 0 8px}
+#shots{display:flex;flex-wrap:wrap;gap:6px}
+#shots button{font-size:15px}
+aside{border-left:1px solid var(--line);padding-left:22px}
+aside span{color:var(--red);font-weight:600}
+#detail{margin-bottom:0}
+.tools{margin:14px 0}
+footer{margin:24px 0;border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:860px){section{grid-template-columns:1fr;padding:13px;gap:14px}aside{border:none;padding:0}nav{grid-template-columns:repeat(4,1fr)}nav button{font-size:14px}main{margin-top:12px}.seal{display:none}}
+</style>
+<main>
+<header><div><small>功夫学家　/　第一章　入山　/　1.1.0</small><h1>竹影三试 · 关卡路线</h1></div><div class="seal">行山谱</div></header>
+<nav aria-label="七个区域"></nav>
+<section>
+<figure>
+<a id="large" href="screens/trailhead.jpg" target="_blank" rel="noopener"><img id="picture" src="screens/trailhead.jpg" alt="竹林小径"></a>
+<figcaption id="caption" aria-live="polite"></figcaption>
+<div id="shots" aria-label="本区域画面"></div>
+</figure>
+<aside aria-live="polite">
+<div class="strip"><h2 id="area"></h2><span id="time"></span></div>
+<p id="task"></p>
+<h3>如何判断</h3><p id="decision"></p>
+<h3>支路与恢复</h3><p id="detail"></p>
+</aside>
+</section>
+<div class="tools"><div>选择区域和画面查看设计依据。点图可放大，左右方向键切换区域。</div><button id="route">看游戏内地图</button></div>
+<footer><strong>首玩预算 9 分 30 秒</strong>　各区时长为设计假设。配图来自后台模拟器，自动输入知道路线和节拍，尚无真人首玩结论。<br>
+<small><a href="level-design-standard.md">关卡设计规范</a>　<a href="bamboo-redesign.md">重制设计</a>　<a href="verification.md">验证记录</a></small></footer>
+</main>
+<script>
+const areas = [
+ ["竹径",60,"墨雨打湿了信。追上竹叶，向墨师父学第一招。","① 在树根前向右起跳。② 空挥时靠近木桩，命中后再接拳。","碰到树根不扣体力。破桩落桥，开启竹桥重试点。",[["trailhead","追叶","越过树根前有金色脚印。"],["lesson","破桩","木桩在拳头有效距离内才掉耐久。"]]],
+ ["竹桥",60,"拿到风、竹、月三枚字印。","③ 看脚印择时跑跳。第一轮不动，后两轮左右振幅依次增加。","先拿到的字印会保留。漏印可向左折返，重试在最早缺印前方留出助跑距离。",[["takeoff","起跳","向右连续跑，脚印亮起后点跳跃。"],["seals","收印","空中拿到印，脚下的滚轮停下。"]]],
+ ["观景台",60,"从高处找渡口，想想「更上一层楼」意味着什么。","④ 借矮台再跳，落到高台。快落地时可以提前点跳跃。","高台底下能找到竹影画笺。读完或跳过对话都会保留引导诗。",[["lookout","台阶","低台与高台分两跳。"],["story","诗页","在观景台读到王之涣的诗。"],["return_page","台下画笺","从高台向右走到地面，再折返到高台正下方。"]]],
+ ["山楼",90,"按「白日依山尽，黄河入海流」的次序点灯。","⑤ 先借山登日，再回跳山，借日过河登海。⑥ 看西侧屋檐，试一次反向跳跃。","向西侧高台跳可取《鹿柴》画笺。走错时已点亮的灯不会熄灭。卡住后会出现方向提示。",[["pavilion","四灯","从左往右依次是山、日、河、海。"],["sun","回跳","点亮日灯后，下一盏在左边。"],["map","路线图","朱圈是当前区域，问号表示本局未拿的画笺。"],["west","西檐画笺","从「山」往左跳上西檐，收好《鹿柴》再向右回到灯台。"]]],
+ ["花廊",120,"通过纸鹤和铜獾之间的落花阵。","⑦ 纸鹤掠风时贴地。⑧ 地面连续跑或攀上屋檐。⑨ 铜獾扫尾时起跳，收招后近身打两拳。","上路可取《春晓》画笺。打败纸鹤后，铜獾战失败无需重打纸鹤。",[["crane","纸鹤","风从头顶掠过，站稳。"],["blossom","花雨","高路有画笺，地面会提前标出落花位置。"],["badger","铜獾","低扫即将到来，向上箭头提示起跳。"]]],
+ ["栈道",60,"打停机关木偶。","⑩ 木偶抬臂时挡拳。观察地面亮带，跳过横扫或退到攻击范围之外，再靠近接三拳。","重试回到木偶前，已点亮的灯与取得的画笺保留。",[["puppet","预警","先看木偶抬臂。"],["sweep","闪避","横扫时人在空中，落地后追击。"]]],
+ ["问武",120,"向墨师父证明自己懂得观察，穿过山门去渡口。","⑪ 主动开卷补诗，竹影拳破盾，跳过地波。⑫ 二式先贴地避高掌，再跳地波。","擂台失败可从本段重试。通关记录金印、用时和本局画笺，支持无伤、收集与速通。",[["guardian","灵盾","普通拳被挡住，蓄力后再出拳。"],["warning","地波","贴地的向上箭头提示跳跃。"],["high_palm","高掌","掠过头顶的向下箭头提示站稳。"],["gate","山门","听见船铃，向右出门。"],["victory","一张画笺","跳过台下和西檐，直接从屋檐通过花廊。"],["complete","全收集","拿齐台下、西檐、花廊三张画笺。本轮刻意测试过一次失败重试。"]]]
+];
+const byId = id=>document.getElementById(id);
+const nav = document.querySelector("nav");
+let current = 0;
+function addButton(parent, label, click){
+ const b=document.createElement("button"); b.textContent=label; b.onclick=click; parent.appendChild(b); return b;
+}
+function mark(parent,index){Array.from(parent.children).forEach((item,i)=>item.setAttribute("aria-current",String(index===i)))}
+function select(i,shot=0){
+ current=i;
+ const [name,seconds,task,decision,detail,photos]=areas[i];
+ mark(nav,i);
+ for(const [id,text] of Object.entries({area:name,time:"预算 "+seconds+" 秒",task,decision,detail}))byId(id).textContent=text;
+ const row=byId("shots");
+ row.replaceChildren();
+ function show(j){
+  const [src,label,caption]=photos[j]; mark(row,j);
+  byId("picture").src=byId("large").href="screens/"+src+".jpg";
+  byId("picture").alt=name+" · "+label;
+  byId("caption").textContent=caption;
+ }
+ photos.forEach((p,j)=>addButton(row,p[1],()=>show(j)));
+ show(shot);
+}
+areas.forEach(([area],i)=>{
+ const b=addButton(nav,area,()=>select(i));
+ const no=document.createElement("span");no.textContent=String(i+1).padStart(2,"0");b.prepend(no);
+});
+byId("route").onclick=()=>select(3,2);
+document.addEventListener("keydown",e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||!["ArrowLeft","ArrowRight"].includes(e.key))return;
+ e.preventDefault();select((current+(e.key==="ArrowRight"?1:areas.length-1))%areas.length);nav.children[current].focus();
+});
+select(0);
+</script>
+</html>

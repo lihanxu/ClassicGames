@@ -345,8 +345,13 @@ func mountain():
     var x: float = scene.trial.verse_x
     await walk_to(x - 230)
     await shot("pavilion")
-    for offset in [0,230]:
-        await hop_to(x+offset)
+    await hop_to(x)
+    if SUITE == "all":
+        await hop_to(x-230)
+        check(scene.walk.leaves == 1 and scene.walk.lit == 0, "West page before lamps")
+        await shot("west")
+        await hop_to(x)
+    await hop_to(x+230)
     check(scene.walk.lit == 1,"Sun first")
     await shot("sun")
     await button_tap(scene.pause_button)
@@ -370,7 +375,7 @@ func mountain():
         await hop_to(x+offset)
         if offset == -230:
             await shot("blossom")
-    check(scene.walk.leaves == 2 and player.health == 3, "Roof path")
+    check(scene.walk.leaves == (3 if SUITE == "all" else 2) and player.health == 3, "Roof path")
     await walk_to(scene.trial.badger_x-80)
     for i in 90:
         if scene.badger.left < 0.35:
@@ -542,6 +547,18 @@ func trial():
     for i in 2:
         await button_tap(scene.menu.buttons[0])
     check(scene.step == scene.Step.VERSE and scene.lookout.read and not scene.lookout.page_found, "Optional page")
+    if SUITE == "all":
+        # Walk off the east side and double back beneath the lookout.
+        await walk_to(scene.trial.lookout_x + 390)
+        finger(0,"move_left",true)
+        for i in 90:
+            if player.position.x <= scene.trial.lookout_x:
+                break
+            await tick(1)
+        finger(0,"move_left",false)
+        await tick(4)
+        check(scene.lookout.page_found and scene.record.paper, "Lookout page on return")
+        await shot("return_page")
     await mountain()
     var foe = scene.puppet
     await walk_to(scene.trial.puppet_x - 80)
@@ -616,6 +633,10 @@ func trial():
     check(scene.guardian.hp == 0, "Guardian defeated")
     await button_tap(scene.pause_button)
     await button_tap(scene.menu.buttons[2])
+    if SUITE == "all":
+        for title in ["竹影画笺","西檐画笺"]:
+            check(scene.menu.mode == "book" and scene.menu.headline.text == title, "Book " + title)
+            await button_tap(scene.menu.buttons[0])
     check(scene.menu.mode == "book" and scene.menu.headline.text == "花雨画笺", "Collected page")
     await button_tap(scene.menu.buttons[0])
     check(scene.menu.mode == "book" and scene.menu.headline.text == "登鹳雀楼", "Review poem")
@@ -629,6 +650,8 @@ func trial():
     await shot("farewell")
     await button_tap(scene.menu.buttons[0])
     check(scene.menu.mode == "won", "Trial won")
+    var pages := 3 if SUITE == "all" else 1
+    check(scene.menu.detail.text.contains("画笺%d/3" % pages), "Victory pages %d" % pages)
     record("Net gameplay %.2fs" % scene.elapsed)
     await shot("victory")
     if scene.menu.mode == "won":

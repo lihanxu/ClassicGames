@@ -115,6 +115,31 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 apple.check_package(root, True)
 
+    def test_collectible_routes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "report.txt"
+            for suite in ("trial", "all"):
+                cases = tuple(run.SHOTS) if suite == "all" else ("trial",)
+                lines = ["RUN sample " + suite]
+                for case in cases:
+                    lines += ["PASS " + marker for marker in run.REQUIRED[case]]
+                    lines += [name + " position=(0,0)" for name in run.SHOTS[case]]
+                if suite == "all":
+                    lines += ["PASS Lookout page on return", "PASS West page before lamps",
+                              "PASS Book 竹影画笺", "PASS Book 西檐画笺",
+                              "return_page position=(0,0)", "west position=(0,0)"]
+                lines += ["PASS Court ready"] * len(cases)
+                lines += ["PASS Victory pages " + ("3" if suite == "all" else "1"),
+                          "court position=(0,0)", "DONE failures=0"]
+                complete = "\n".join(lines)
+                log.write_text(complete)
+                self.assertGreater(run.validate(log.parent, "sample", suite, False), 0)
+                for token in ("PASS Victory pages", "PASS Book 西檐画笺", "west position="):
+                    if token in complete:
+                        log.write_text(complete.replace(token, ""))
+                        with self.assertRaises(RuntimeError):
+                            run.validate(log.parent, "sample", suite, False)
+
     def test_report(self):
         with tempfile.TemporaryDirectory() as folder:
             log = Path(folder) / "report.txt"
