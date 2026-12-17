@@ -25,6 +25,13 @@ extends Resource
 @export var boss_x: float
 @export var finish: float
 
+@export_group("Poetry trail")
+@export var verse_x := 0.0
+@export var crane_x := 0.0
+@export var rain_x := 0.0
+@export var badger_x := 0.0
+@export var high_guard := false
+
 @export_group("Challenge")
 @export_range(0, 60) var wheel_travel: int = 54
 @export var wheel_scales: PackedFloat32Array
@@ -78,6 +85,16 @@ func validate() -> String:
         for line in lookout_lines:
             if line.strip_edges().is_empty() or line.length() > 20:
                 return "观景台对白应为 1 至 20 字"
+    for point in [post_x, trail_start, lookout_x, verse_x, crane_x, rain_x, badger_x, puppet_x, guard_start, boss_x, finish]:
+        if not is_finite(point) or point < 0:
+            return "路线坐标无效"
+    if verse_x or crane_x or rain_x or badger_x:
+        if not lookout_x or verse_x - lookout_x < 1100 or crane_x - verse_x < 1420:
+            return "诗台需要观景台和足够的助跑距离"
+        if rain_x - crane_x < 1000 or badger_x - rain_x < 1110 or puppet_x - badger_x < 750:
+            return "花廊两侧要留出安全落脚点"
+    if high_guard and (guard_hp < 80 or not crane_x):
+        return "高低招须先练习纸鹤并为换招保留体力"
     if puppet_x != 0 and (puppet_x <= post_x or guard_start - puppet_x < 520):
         return "木偶与守关检查点之间至少留 520"
     if trail_limit() - previous < 210 or boss_x - guard_start < 400:

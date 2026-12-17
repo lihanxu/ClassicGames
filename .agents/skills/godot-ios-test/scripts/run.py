@@ -20,11 +20,14 @@ ROOT = Path.cwd()
 if (ROOT / "Games/KungFuScholar/GodotProject/project.godot").is_file():
     ROOT = ROOT / "Games/KungFuScholar"
 CHECKS = ("player", "training", "fullscreen", "skill", "adventure")
-SHOTS = {"trial": ["title", "privacy", "licenses", "letter", "trailhead", "farewell", "sound_panel", "lesson", "wheel", "lost", "takeoff", "seals", "continue_game", "review", "lookout", "story", "puppet", "sweep", "guardian", "warning", "gate", "victory",
+SHOTS = {"trial": ["title", "privacy", "licenses", "letter", "trailhead", "farewell", "sound_panel", "lesson", "wheel", "lost", "takeoff", "seals", "continue_game", "review", "lookout", "story", "pavilion", "sun", "map", "crane", "blossom", "badger", "high_palm", "puppet", "sweep", "guardian", "warning", "gate", "victory",
                   "ferry", "spring", "ferry_won"],
          "skill": ["poem", "correct", "ready", "power"],
          "training": ["combo", "jump", "reverse", "edge_left", "edge_right", "buffered"]}
-REQUIRED = {"trial": ["Entry", "Privacy access", "Embedded licenses", "Guide closed", "Wet letter", "Clear root", "Farewell reward", "Music toggle", "Sound persisted", "Slide to reverse", "Fine approach", "Immediate stop", "Three rapid taps", "Stationary skill target", "Skill contrast restored", "Post cleared", "Failure screen", "Retry", "Takeoff cue 0", "Takeoff cue 1", "Takeoff cue 2", "Continuous trail", "Three seals", "Wave jump cue", "Continue offered", "Resume progress", "Review poem", "Poem on summit", "Story paused", "Optional page", "Puppet warning", "Sweep dodged", "Three punch finish", "Shield blocked",
+REQUIRED = {"trial": ["Entry", "Privacy access", "Embedded licenses", "Guide closed", "Wet letter", "Clear root", "Farewell reward", "Music toggle", "Sound persisted", "Slide to reverse", "Fine approach", "Immediate stop", "Three rapid taps", "Stationary skill target", "Skill contrast restored", "Post cleared", "Failure screen", "Retry", "Takeoff cue 0", "Takeoff cue 1", "Takeoff cue 2", "Continuous trail", "Three seals", "Wave jump cue", "Continue offered", "Resume progress", "Review poem", "Poem on summit", "Story paused", "Optional page",
+                       "Sun first", "Mountain map", "Poetry lamps", "Crane warns", "Crane grounded", "Crane defeated",
+                       "Roof path", "Tail dodged", "Badger defeated", "Second form", "High warning",
+                       "Ducked high wave", "Collected page", "Puppet warning", "Sweep dodged", "Three punch finish", "Shield blocked",
                       "Shield down", "Guardian defeated", "Trial won", "Fresh replay",
                       "Ferry data", "Ferry post", "Ferry seals", "Ferry poem", "Ferry won", "Separate best times"],
             "skill": ["Complete poem", "Charge ready", "Hit 1 to 20", "Charge spent"],
@@ -193,7 +196,7 @@ def execute(a, temp, out, run, notes):
             script = "check_" + name + ".gd"
             shutil.copy2(ROOT / "Tools" / script, tools)
             result = command(hidden + ["--fixed-fps", "60", "--log-file", temp / "test.log",
-                                       "--script", "../Tools/" + script, "--quit-after", "3600"],
+                                       "--script", "../Tools/" + script, "--quit-after", "8500"],
                              out / (name + ".log"))
             marker = name.capitalize() + " checks: PASS"
             if marker not in result.splitlines():
@@ -211,7 +214,7 @@ def execute(a, temp, out, run, notes):
             notes.append(marker)
         inject(game, run, a.suite, a.soak_seconds)
         dry = out / "dry"
-        command(hidden + ["--fixed-fps", "60", "--quit-after", "12000" if a.soak_seconds else "5400", "--log-file", temp / "dry.log"],
+        command(hidden + ["--fixed-fps", "60", "--quit-after", "19500" if a.soak_seconds else "9600", "--log-file", temp / "dry.log"],
                 out / "dry.log", env=dict(os.environ, KFS_OUTPUT=str(dry)))
         total = validate(dry, run, a.suite, False)
         if a.soak_seconds:

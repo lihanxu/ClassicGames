@@ -7,6 +7,10 @@ var max_hp := 90
 var hp := max_hp
 var shield := true
 var warning := 0.0
+var second_form := false
+var parrying := false
+var high_next := false
+var changing_style := false
 var flash := 0.0
 var clock := 0.0
 var body := CollisionShape2D.new()
@@ -23,6 +27,9 @@ func reset():
     modulate.a = 1
     shield = true
     hp = max_hp
+    second_form = false
+    parrying = false
+    high_next = false
     warning = 0
     flash = 0
     body.set_deferred("disabled", false)
@@ -31,12 +38,28 @@ func reset():
 func take_hit(amount: int, _facing: int, powered: bool) -> bool:
     if hp <= 0:
         return false
-    if shield and not powered:
+    if parrying or (shield and not powered):
         blocked.emit()
         return false
+    if changing_style and shield:
+        parrying = true
     shield = false
     flash = 0.23
     var dealt := mini(hp, amount)
+    if changing_style and not second_form:
+        var threshold := floori(max_hp / 2.0)
+        dealt = mini(dealt, hp-threshold)
+        if hp-dealt == threshold:
+            second_form = true
+            high_next = true
+            parrying = true
+            warning = 0
+    elif changing_style and second_form and not high_next:
+        # Closing the second stance requires reading the low follow-up as well.
+        var last_stand := floori(max_hp / 2.0) - 20
+        if hp > last_stand and hp - dealt <= last_stand:
+            dealt = hp - last_stand
+            parrying = true
     hp -= dealt
     if hp == 0:
         body.set_deferred("disabled", true)
@@ -110,7 +133,7 @@ func _draw():
     draw_set_transform(Vector2.ZERO)
     if teaching:
         return
-    if shield:
+    if shield or parrying:
         draw_circle(Vector2(0,-106),123,Color("#9bfff533"))
         draw_arc(Vector2(0,-106),123,0,TAU,80,Color("#2d7658"),8,true)
         draw_arc(Vector2(0,-106),122,0,TAU,80,Color("#c5ffdb"),4,true)
@@ -118,7 +141,12 @@ func _draw():
             draw_circle(Vector2(0,-106)+Vector2.from_angle(clock+i*TAU/6)*122,6,gold)
     draw_rect(Rect2(-105,-279,210,48),Color("#11352f"))
     var font := preload("res://assets/fonts/MaShanZheng-Regular.ttf")
-    draw_string(font,Vector2(-100,-251),"灵盾    熊猫师父" if shield else "熊猫师父",HORIZONTAL_ALIGNMENT_CENTER,200,24,cream)
+    var title := "灵盾    熊猫师父" if shield else "一式    地波" if changing_style else "熊猫师父"
+    if second_form:
+        title = "二式    高掌" if high_next else "二式    地波"
+    if not shield and not parrying and warning == 0:
+        title = "破绽    出拳"
+    draw_string(font,Vector2(-100,-251),title,HORIZONTAL_ALIGNMENT_CENTER,200,24,cream)
     draw_rect(Rect2(-94,-243,188,6),ink)
     draw_rect(Rect2(-94,-243,188.0*hp/max_hp,6),gold)
     if flash > 0:

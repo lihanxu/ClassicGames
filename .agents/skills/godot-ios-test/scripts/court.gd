@@ -326,6 +326,66 @@ func jab():
         await tick(1)
     await tick(3)
 
+func hop_to(x: float):
+    var right: bool = player.position.x < x
+    var move := "move_right" if right else "move_left"
+    finger(0,move,true)
+    finger(1,"jump",true)
+    await tick(4)
+    finger(1,"jump",false)
+    for i in 50:
+        if (player.position.x >= x if right else player.position.x <= x):
+            break
+        await tick(1)
+    finger(0,move,false)
+    await tick(36)
+    check(player.is_on_floor() and player.position.y < 600,"Land on ledge")
+
+func mountain():
+    var x: float = scene.trial.verse_x
+    await walk_to(x - 230)
+    await shot("pavilion")
+    for offset in [0,230]:
+        await hop_to(x+offset)
+    check(scene.walk.lit == 1,"Sun first")
+    await shot("sun")
+    await button_tap(scene.pause_button)
+    check(scene.menu.route_stop == 3 and scene.menu.mode == "pause", "Mountain map")
+    await shot("map")
+    await button_tap(scene.menu.buttons[0])
+    for offset in [0,230,460,690]:
+        await hop_to(x+offset)
+    check(scene.walk.lit == 4 and scene.step == scene.Step.CRANE,"Poetry lamps")
+    await walk_to(scene.trial.crane_x-80)
+    check(scene.crane.phase == scene.Sentry.Phase.AIM, "Crane warns")
+    await shot("crane")
+    await tick(58)
+    check(scene.crane.phase == scene.Sentry.Phase.OPEN and player.health == 3, "Crane grounded")
+    for i in 2:
+        await jab()
+    check(scene.step == scene.Step.BADGER, "Crane defeated")
+    x = scene.trial.rain_x
+    await walk_to(x-690)
+    for offset in [-460,-230,0,230,460]:
+        await hop_to(x+offset)
+        if offset == -230:
+            await shot("blossom")
+    check(scene.walk.leaves == 2 and player.health == 3, "Roof path")
+    await walk_to(scene.trial.badger_x-80)
+    for i in 90:
+        if scene.badger.left < 0.35:
+            break
+        await tick(1)
+    await shot("badger")
+    finger(1,"jump",true)
+    await tick(4)
+    finger(1,"jump",false)
+    await tick(56)
+    check(scene.badger.phase == scene.Sentry.Phase.OPEN and player.health == 3,"Tail dodged")
+    for i in 2:
+        await jab()
+    check(scene.step == scene.Step.PUPPET and not scene.badger.visible, "Badger defeated")
+
 func trial():
     scene = get_tree().current_scene
     player = scene.player
@@ -474,7 +534,8 @@ func trial():
     check(scene.elapsed == paused_time and scene.page == 1, "Story paused")
     for i in 2:
         await button_tap(scene.menu.buttons[0])
-    check(scene.step == scene.Step.PUPPET and scene.lookout.read and not scene.lookout.page_found, "Optional page")
+    check(scene.step == scene.Step.VERSE and scene.lookout.read and not scene.lookout.page_found, "Optional page")
+    await mountain()
     var foe = scene.puppet
     await walk_to(scene.trial.puppet_x - 80)
     check(foe.phase == foe.Phase.RAISE, "Puppet warning")
@@ -524,7 +585,17 @@ func trial():
     for round_index in 3:
         await jab()
         await jab()
-        if round_index < 2:
+        if round_index == 0:
+            check(scene.guardian.second_form and scene.guardian.parrying, "Second form")
+            for frame in 150:
+                if scene._wave_due():
+                    break
+                await tick(1)
+            check(scene.hint.text.contains("站稳"), "High warning")
+            await shot("high_palm")
+            await tick(45)
+            check(scene.high_pulse and player.health == 3, "Ducked high wave")
+        elif round_index == 1:
             for i in 140:
                 if scene.guardian.warning >= 0.6:
                     break
@@ -533,10 +604,13 @@ func trial():
             await tick(4)
             finger(1, "jump", false)
             await tick(56)
+    await jab()
     check(player.health == 3, "Dodge repeated waves")
     check(scene.guardian.hp == 0, "Guardian defeated")
     await button_tap(scene.pause_button)
     await button_tap(scene.menu.buttons[2])
+    check(scene.menu.mode == "book" and scene.menu.headline.text == "花雨画笺", "Collected page")
+    await button_tap(scene.menu.buttons[0])
     check(scene.menu.mode == "book" and scene.menu.headline.text == "登鹳雀楼", "Review poem")
     await shot("review")
     await button_tap(scene.menu.buttons[scene.menu.actions.size() - 1])
@@ -548,6 +622,7 @@ func trial():
     await shot("farewell")
     await button_tap(scene.menu.buttons[0])
     check(scene.menu.mode == "won", "Trial won")
+    record("Net gameplay %.2fs" % scene.elapsed)
     await shot("victory")
     if scene.menu.mode == "won":
         await button_tap(scene.menu.buttons[0])

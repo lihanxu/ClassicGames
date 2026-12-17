@@ -1,6 +1,6 @@
 extends "res://scripts/main.gd"
 
-enum Step { PATH, POST, TRAIL, LOOKOUT, PUPPET, GUARD, EXIT }
+enum Step { PATH, POST, TRAIL, LOOKOUT, VERSE, CRANE, BADGER, PUPPET, GUARD, EXIT }
 const TrialDefinition := preload("res://scripts/trial_definition.gd")
 @export var trial: TrialDefinition
 const MENU := ["回到首页", "home"]
@@ -29,6 +29,12 @@ var hurt := 0
 var immune := 0.0
 var saved: Array[bool] = []
 var pulse := -1.0
+var high_pulse := false
+const PoemWalk := preload("res://scripts/poem_walk.gd")
+var walk: PoemWalk
+const Sentry := preload("res://scripts/clockwork.gd")
+var crane: Sentry
+var badger: Sentry
 const WAVE_SPEED := 420.0
 const WAVE_REACH := 48.0
 const JUMP_MARK := 187.0
@@ -41,6 +47,7 @@ var pause_button: Button
 var notice := ""
 var notice_left := 0.0
 var started := false
+var legacy := false
 var profile := preload("res://scripts/trial_progress.gd").new()
 var record: Dictionary
 var reading := 0
@@ -72,6 +79,8 @@ func _ready():
             grove.flip_h = (x - 3290) % 1100 == 0
             layer.add_child(grove)
     court.get_node("EastBanner").position.x = trial.guard_start - 20
+    if trial.high_guard:
+        court.get_node("EastBanner").hide()
     var wind := court.get_node("Wind").duplicate() as Node2D
     wind.position.x = 3200
     court.add_child(wind)
@@ -81,6 +90,8 @@ func _ready():
     else:
         profile.open(get_tree())
     record = profile.route(trial.id)
+    if trial.verse_x > 0:
+        _upgrade_route()
     if record.best > 0:
         get_tree().set_meta(trial.best_key(), int(record.best))
     get_tree().set_meta("trial_muted", profile.data.muted)
@@ -113,6 +124,12 @@ func _ready():
         lookout = Lookout.new()
         lookout.position = Vector2(trial.lookout_x, floor_y)
         add_child(lookout)
+    if trial.verse_x > 0:
+        walk = PoemWalk.new()
+        walk.level = self
+        add_child(walk)
+        crane = _add_sentry(trial.crane_x, true)
+        badger = _add_sentry(trial.badger_x, false)
     if trial.puppet_x > 0:
         add_child(puppet)
         puppet.position = Vector2(trial.puppet_x, 660)
@@ -122,13 +139,18 @@ func _ready():
         puppet.struck.connect(_puppet_hit)
     else:
         puppet.free()
+    guardian.changing_style = trial.high_guard
     guardian.max_hp = trial.guard_hp
     add_child(guardian)
     guardian.reset()
     player.z_index = 1
     guardian.position = Vector2(trial.boss_x,660)
     guardian.struck.connect(_on_guard_hit)
-    guardian.blocked.connect(func(): _notify("灵盾挡住了！点卷轴答题，再出拳"))
+    guardian.blocked.connect(func():
+        if guardian.parrying:
+            _notify("看清掌势，等师父收招", 0.5)
+        else:
+            _notify("灵盾挡住了！点卷轴答题，再出拳"))
     $HUD.add_child(menu)
     menu.chapter.text = trial.chapter
     menu.selected.connect(_action)
@@ -185,7 +207,28 @@ func _update_sound_icon():
     sound_button.icon = preload("res://assets/controls/muted.svg") if effects.muted else preload("res://assets/controls/sound.svg")
     sound_button.accessibility_name = "开启音效" if effects.muted else "关闭音效"
 
+func _upgrade_route():
+    if record.get("mountain_version", 0) >= 2:
+        return
+    record.mountain_version = 2
+    if record.best > 0:
+        record.previous_best = record.best
+        record.best = 0
+        if get_tree().has_meta(trial.best_key()):
+            get_tree().remove_meta(trial.best_key())
+    var run: Dictionary = record.run
+    if run.get("route") != _original_signature():
+        return
+    # A player already at the dummy, mentor or gate keeps that milestone.
+    run.route = _signature()
+    run.lamps = 4 if run.stage in ["PUPPET", "GUARD", "EXIT"] else 0
+    run.leaves = 0
+    run.legacy = true
+
 func _signature() -> String:
+    return _original_signature() + ("/mountain2" if trial.verse_x > 0 else "")
+
+func _original_signature() -> String:
     return "%s/%s/%s/%s" % [trial.seal_text, trial.first_poem, trial.lookout_x > 0, trial.puppet_x > 0]
 
 func _can_continue() -> bool:
@@ -194,6 +237,10 @@ func _can_continue() -> bool:
         return false
     var phase: int = Step[run.stage]
     if phase == Step.PATH and trial.letter.is_empty() or phase == Step.LOOKOUT and not lookout:
+        return false
+    if phase in [Step.VERSE, Step.CRANE, Step.BADGER] and not walk:
+        return false
+    if walk and ((phase > Step.VERSE and run.get("lamps", 0) != 4) or (phase == Step.VERSE and run.get("lamps", 0) >= 4)):
         return false
     if phase == Step.PUPPET and trial.puppet_x == 0:
         return false
@@ -222,6 +269,7 @@ func _checkpoint():
         "health": player.max_health if fallen else player.health,
         "charged": player.charged and not fallen, "poem": scroll.VERSES[scroll.verse][0],
         "paper": lookout != null and lookout.page_found,
+        "lamps": walk.lit if walk else 0, "leaves": walk.leaves if walk else 0, "legacy": legacy,
     }
     _write()
 
@@ -260,6 +308,14 @@ func _continue_run():
     var run: Dictionary = record.run
     step = Step[run.stage]
     saved.assign(run.seals)
+    legacy = run.get("legacy", false) == true
+    if walk:
+        walk.lit = int(run.get("lamps",0))
+        walk.leaves = int(run.get("leaves",0))
+        if step > Step.CRANE:
+            crane.retire()
+        if step > Step.BADGER:
+            badger.retire()
     hurt = int(run.hurt)
     attempts = int(run.attempts)
     elapsed = run.time
@@ -284,6 +340,9 @@ func _continue_run():
             x = player.position.x
         Step.TRAIL: x = _trail_spawn()
         Step.LOOKOUT: x = trial.lookout_x - 550
+        Step.VERSE: x = trial.verse_x - 350
+        Step.CRANE: x = trial.crane_x - 470
+        Step.BADGER: x = trial.crane_x + 145
         Step.PUPPET: x = trial.puppet_x - 480
         Step.GUARD: x = trial.guard_start
         Step.EXIT:
@@ -301,11 +360,13 @@ func _home():
     ui.hide()
     var line := trial.opening
     var options := [["开始闯关","start"], ["自由练功","practice"]]
-    if record.best > 0:
+    if record.medals > 0:
         line = "最快 %02d分%02d秒    最多 %d 枚金印" % [floori(record.best/60.0), int(record.best)%60, record.medals]
+        if not record.best:
+            line = "山楼新路    金印和收藏已保留"
         options.append(["我的拳谱","book"])
     if _can_continue():
-        var names := ["入山","破桩","集印","登高","破阵","问武","山门"]
+        var names := ["入山","破桩","集印","登高","山楼","纸鹤","花廊","破阵","问武","山门"]
         line = "上次停在%s    字印 %d / %d" % [names[Step[record.run.stage]], record.run.seals.count(true), saved.size()]
         options[0] = ["继续闯关","continue"]
         options.resize(2)
@@ -335,10 +396,17 @@ func _book():
         chapters.append(["竹影拳谱", "蓄力破盾，落地连打三拳", "补全诗句蓄力，靠近对手再出拳"])
     if record.paper:
         chapters.append(["竹影画笺", "风一过，竹影弯下去又弹回来。", "在观景台下拾得"])
+    if int(record.get("leaves", 0)) & 1:
+        chapters.append(["西檐画笺", "空山不见人，但闻人语响。", "唐    王维《鹿柴》    山楼西檐"])
+    if int(record.get("leaves", 0)) & 2:
+        chapters.append(["花雨画笺", "夜来风雨声，花落知多少。", "唐    孟浩然《春晓》    鸣涧花廊"])
     for title in record.poems:
         for poem in scroll.VERSES:
             if title == poem[0]:
                 chapters.append([title, poem[2] + "，" + poem[3] + "。", "唐    " + poem[1] + "    " + poem[4]])
+    if walk and record.get("previous_best",0) > 0:
+        var seconds := int(record.previous_best)
+        chapters.append(["旧路留影", "旧版最快  %02d分%02d秒" % [seconds / 60,seconds % 60], "山楼修复前的纪念，另计新路成绩"])
     if record.medals > 0 and not trial.letter.is_empty():
         chapters.append(["墨雨残信", trial.letter[0], trial.letter[1]])
     if record.medals > 0 and not trial.farewell.is_empty():
@@ -364,6 +432,9 @@ func _sound_panel():
 
 func _action(action: String):
     menu.chapter.text = trial.chapter
+    if walk:
+        menu.route_stop = [0,0,1,2,3,4,4,5,6,6][step]
+        menu.pages = int(lookout.page_found) | (walk.leaves << 1)
     match action:
         "settings":
             _sound_panel()
@@ -414,6 +485,13 @@ func _action(action: String):
             attempts += 1
             player.health = player.max_health
             var spawn := _trail_spawn() if step == Step.TRAIL else trial.guard_start
+            if step == Step.CRANE:
+                crane.reset()
+                spawn = trial.crane_x - 470
+            if step == Step.BADGER:
+                badger.reset()
+                walk.reset_rain()
+                spawn = trial.rain_x + 615 if player.position.x > trial.rain_x + 530 else trial.crane_x + 145
             if step == Step.PUPPET:
                 puppet.reset()
                 spawn = trial.puppet_x - 480
@@ -429,6 +507,7 @@ func _action(action: String):
             combo_left = 0
             combo_label.hide()
             pulse = -1
+            high_pulse = false
             cooldown = trial.first_wave_delay
             immune = 1.0
             _checkpoint()
@@ -521,6 +600,19 @@ func _update_goal():
             elif absf(dx + CLIMB_MARK) <= MARK_HALF + 6:
                 goal = "现在跳！落到矮台再跳一次"
                 notice_left = 0
+        Step.VERSE:
+            ui.get_node("CourtTitle").text = "二    山楼"
+            goal = walk.clue()
+        Step.CRANE:
+            ui.get_node("CourtTitle").text = "二    鸣涧"
+            goal = crane.hint()
+        Step.BADGER:
+            ui.get_node("CourtTitle").text = "二    花廊"
+            goal = "上檐寻画笺，或贴地跑过落花"
+            if player.position.x > trial.rain_x + 515:
+                goal = badger.hint()
+            elif player.position.x > trial.rain_x - 535:
+                goal = "一口气跑过落花，或踩上高台" if player.position.y > 610 else "向右跳过花雨，屋檐上有画笺"
         Step.PUPPET:
             ui.get_node("CourtTitle").text = "二    破阵"
             goal = "靠近木偶，跳过横扫再出拳"
@@ -537,7 +629,17 @@ func _update_goal():
     hint.text = notice if notice_left > 0 else goal
     var danger := step == Step.GUARD and _wave_due()
     if danger:
-        hint.text = "快跳！躲开地波"
+        var high := high_pulse if pulse > 0 else guardian.high_next
+        hint.text = "高掌！站稳别跳" if high else "快跳！躲开地波"
+    elif step == Step.GUARD and guardian.parrying and guardian.high_next:
+        hint.text = "二式    掌风掠过头顶，别跳！"
+    elif step == Step.GUARD and guardian.parrying:
+        hint.text = "地波将至，看准起跳后反击"
+    if step in [Step.CRANE, Step.BADGER]:
+        var foe := crane if step == Step.CRANE else badger
+        if foe.phase == Sentry.Phase.AIM:
+            danger = foe.left <= 0.42
+            hint.text = foe.hint()
     if step == Step.PUPPET and puppet.phase == puppet.Phase.RAISE:
         danger = puppet.left <= 0.43
         hint.text = "现在跳！" if danger else "看准地面红光，准备起跳"
@@ -554,6 +656,15 @@ func _control_clearance(center: Vector2) -> float:
         for i in trial.seals.size():
             if not saved[i]:
                 nearest = minf(nearest, center.distance_to(to_view * Vector2(wheel_x(i), 630)))
+    if walk and step >= Step.VERSE:
+        var transform := walk.get_global_transform_with_canvas()
+        for i in range(1,5):
+            nearest = minf(nearest,center.distance_to(transform * (walk.platforms[i]+Vector2(0,50))))
+        for x in walk.RAIN:
+            nearest = minf(nearest,center.distance_to(transform * Vector2(trial.rain_x+x,612)))
+        for foe in [crane,badger]:
+            if foe.visible:
+                nearest = minf(nearest,center.distance_to(transform * (foe.position-Vector2(0,78))))
     return nearest
 
 func wheel_x(index: int) -> float:
@@ -570,11 +681,11 @@ func _leave_lookout():
     lookout.read = true
     if not record.poems.has(trial.first_poem):
         record.poems.append(trial.first_poem)
-    step = Step.PUPPET if trial.puppet_x > 0 else Step.GUARD
+    step = Step.VERSE if walk else (Step.PUPPET if trial.puppet_x > 0 else Step.GUARD)
     _checkpoint()
     effects.play("charge")
     ui.show()
-    _notify("记住这句诗，点卷轴可为竹影拳蓄力", 1.7)
+    _notify("白日依山尽，黄河入海流    踩亮诗灯" if walk else "记住这句诗，点卷轴可为竹影拳蓄力", 1.7)
 
 func _lookout_tick():
     var dx := player.position.x - trial.lookout_x
@@ -594,6 +705,29 @@ func _lookout_tick():
         scroll.start_with(trial.first_poem)
         page = 0
         _read_page()
+
+func _add_sentry(x: float, high: bool) -> Sentry:
+    var foe := Sentry.new()
+    foe.high = high
+    foe.position = Vector2(x, floor_y)
+    add_child(foe)
+    foe.warning.connect(func(): effects.play("warning"))
+    foe.release.connect(func():
+        effects.play("wave")
+        if foe.reaches(player.position):
+            _damage())
+    foe.blocked.connect(func(): _notify("收招后再出拳",0.4))
+    foe.struck.connect(_sentry_hit.bind(foe))
+    return foe
+
+func _sentry_hit(_amount: int, foe: Sentry):
+    effects.play("hit")
+    path.burst(foe.position-Vector2(36,54),Color("#ffe682"))
+    if foe.hp > 0:
+        return
+    step = Step.BADGER if foe.high else Step.PUPPET
+    _checkpoint()
+    _notify("听见雨声了，前面有两条路" if foe.high else "铜獾停下了，向右挑战木偶",1.1)
 
 func _sweep():
     effects.play("wave")
@@ -624,10 +758,17 @@ func _damage():
     effects.play("hurt")
     path.burst(player.position + Vector2(0,-65), Color("#ff6644"))
     immune = 1.5
-    _notify("损失一点体力，跳起躲避")
+    var high_hit := step == Step.CRANE or (step == Step.GUARD and high_pulse)
+    _notify("高招要贴地避开" if high_hit else "损失一点体力，跳起躲避")
     if player.health <= 0:
         ui.hide()
         var tip := "红色预警出现后，起跳避开地波" if step == Step.GUARD else "按住方向，在滚轮前起跳"
+        if step == Step.CRANE:
+            tip = "纸鹤扇动翅膀时，站在地上别跳"
+        if step == Step.BADGER:
+            tip = "走高台避开落花，铜獾扫尾时起跳"
+        if step == Step.GUARD and guardian.second_form:
+            tip = "高掌站稳，地波起跳，收招再打"
         if step == Step.PUPPET:
             tip = "横扫结束后，贴近木偶连续出拳"
         menu.present("lost", "再试一次", "字印和已通过的试炼会保留", tip,
@@ -640,6 +781,11 @@ func _on_guard_hit(dealt: int):
     effects.play("hit")
     path.burst(guardian.position + Vector2(-48,-68),Color("#ffe682"))
     _notify("击中师父    -%d" % dealt, 0.65)
+    if guardian.parrying and guardian.high_next:
+        pulse = -1
+        cooldown = 1.6
+        effects.play("warning")
+        _notify("二式    高掌贴地，地波起跳",1.5)
     if guardian.hp == 0:
         step = Step.EXIT
         pulse = -1
@@ -657,12 +803,17 @@ func _guard_tick(delta: float):
     guardian.warning = clampf(1.0-cooldown, 0, 1)
     if cooldown <= 0:
         pulse = trial.boss_x-80
+        high_pulse = guardian.high_next
+        guardian.parrying = false
+        if guardian.second_form:
+            guardian.high_next = not high_pulse
         cooldown = trial.wave_interval
         effects.play("wave")
         guardian.warning = 0
     if pulse > 0:
         pulse -= WAVE_SPEED * delta
-        if absf(player.position.x-pulse) < WAVE_REACH and player.position.y > 605:
+        var exposed := player.position.y < 612 if high_pulse else player.position.y > 605
+        if absf(player.position.x-pulse) < WAVE_REACH and exposed:
             _damage()
         if pulse < trial.boss_x-750:
             pulse = -1
@@ -676,7 +827,11 @@ func _physics_process(delta: float):
     immune = maxf(0,immune-delta)
     notice_left = maxf(0,notice_left-delta)
     player.sprite.modulate = Color("#ffad95") if immune > 0 and int(immune*10)%2 else Color.WHITE
-    if lookout and step in [Step.LOOKOUT, Step.PUPPET, Step.GUARD, Step.EXIT]:
+    if walk and step >= Step.VERSE:
+        walk.tick(delta)
+        if menu.visible:
+            return
+    if lookout and step >= Step.LOOKOUT:
         _lookout_tick()
         if menu.visible:
             return
@@ -726,6 +881,12 @@ func _physics_process(delta: float):
                     step = Step.PUPPET if trial.puppet_x > 0 else Step.GUARD
                     _notify("字印集齐！前方有机关木偶" if step == Step.PUPPET else "字印集齐！点卷轴答题，向右破盾", 1.8)
                 _checkpoint()
+        Step.VERSE:
+            player.position.x = minf(player.position.x,trial.verse_x + 904)
+        Step.CRANE, Step.BADGER:
+            var foe := crane if step == Step.CRANE else badger
+            player.position.x = minf(player.position.x, foe.position.x - 77)
+            foe.tick(delta, player.position)
         Step.PUPPET:
             player.position.x = minf(player.position.x, trial.puppet_x - 75)
             puppet.tick(delta, player.position)
@@ -737,7 +898,7 @@ func _physics_process(delta: float):
                 ui.hide()
                 var stars := 3 if hurt == 0 else (2 if attempts == 0 else 1)
                 var best := int(get_tree().get_meta(trial.best_key(), 0))
-                if best == 0 or int(elapsed) < best:
+                if not legacy and (best == 0 or int(elapsed) < best):
                     get_tree().set_meta(trial.best_key(), int(elapsed))
                 started = false
                 record.best = int(get_tree().get_meta(trial.best_key()))
@@ -756,6 +917,9 @@ func _physics_process(delta: float):
 
 func _results():
     var mark := "    画笺已收" if lookout and lookout.page_found else ""
+    if walk:
+        var count := int(lookout.page_found) + (walk.leaves & 1) + ((walk.leaves >> 1) & 1)
+        mark = "  画笺%d/3" % count
     var detail := "集齐%s  受伤%d  重试%d%s" % [trial.seal_text, hurt, attempts, mark]
     menu.present("won", trial.victory,"获得 %d 枚金印    用时 %s" % [menu.medals,_time()],
         profile.warning if profile.warning else detail,

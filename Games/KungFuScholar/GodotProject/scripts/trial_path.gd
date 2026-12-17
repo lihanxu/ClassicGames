@@ -101,6 +101,8 @@ func _draw():
     if level.step == level.Step.LOOKOUT:
         _barrier(trial.lookout_x + 320, "登台读诗")
         _takeoff(trial.lookout_x - level.CLIMB_MARK, 1.0, t)
+    if level.step == level.Step.VERSE:
+        _barrier(trial.verse_x+966,"点亮四灯")
     for i in trial.seals.size():
         if level.saved[i]:
             continue
@@ -127,15 +129,19 @@ func _draw():
         draw_circle(Vector2.ZERO,9,INK)
         draw_set_transform(Vector2.ZERO)
     var boss: float = trial.boss_x
+    if trial.high_guard and absf(boss-level.player.position.x)<1500:
+        _arena(boss, t)
     if level.guardian.warning > 0 and level.guardian.hp > 0:
+        var y := 466 if level.guardian.high_next else 636
         var c := Color(1,0.2,0.05,0.45+level.guardian.warning*0.5)
-        draw_rect(Rect2(boss-710,636,640,29),Color("#761b19bf"))
-        draw_rect(Rect2(boss-70-640*level.guardian.warning,637,640*level.guardian.warning,26),c)
+        draw_rect(Rect2(boss-710,y,640,29),Color("#761b19bf"))
+        draw_rect(Rect2(boss-70-640*level.guardian.warning,y+1,640*level.guardian.warning,26),c)
         for i in 12:
             var x := boss-80-i*52-fposmod(t*150,52)
-            draw_polyline(PackedVector2Array([Vector2(x,642),Vector2(x-12,651),Vector2(x,660)]),GOLD,4,true)
+            var offset := 20 if level.guardian.high_next else 4
+            draw_polyline(PackedVector2Array([Vector2(x,y+24-offset),Vector2(x-12,y+offset),Vector2(x-24,y+24-offset)]),GOLD,4,true)
     if level.pulse > 0:
-        var point := Vector2(level.pulse,650)
+        var point := Vector2(level.pulse,498 if level.high_pulse else 650)
         for i in 4:
             draw_arc(point+Vector2(i*15,0),50-i*6,PI,TAU,26,RED,12,true)
             draw_arc(point+Vector2(i*15,0),50-i*6,PI,TAU,26,GOLD,5,true)
@@ -190,3 +196,28 @@ func _gate_bell(pivot: Vector2, t: float):
         var a := PI if side < 0 else 0.0
         draw_arc(Vector2(0, 28), 24 + 9 * absf(sin(t * 4)), a - 0.5, a + 0.5, 12, GOLD, 3, true)
     draw_set_transform(Vector2.ZERO)
+
+func _arena(boss: float, t: float):
+    # Place the two banners outside the mentor's attack silhouette.
+    var floor_left := boss-754
+    draw_rect(Rect2(floor_left,660,943,51),Color("#4a3028"))
+    for i in 17:
+        var x := floor_left+55*i
+        draw_rect(Rect2(x+2,663,53,37),Color("#a7572e") if i%2 else Color("#914522"))
+        draw_line(Vector2(x+8,682),Vector2(x+49,687),Color("#d5864e"),3)
+    for y in [661,701]:
+        draw_line(Vector2(floor_left,y),Vector2(boss+182,y),GOLD,3)
+    for side in [-1,1]:
+        var at := Vector2(boss + (188 if side == 1 else -770),656)
+        draw_line(at,at-Vector2(0,321),INK,14)
+        draw_line(at,at-Vector2(0,327),GOLD,5)
+        draw_circle(at-Vector2(0,336),10,INK)
+        draw_circle(at-Vector2(0,336),6,GOLD)
+        draw_set_transform(at-Vector2(0,300),0.04*sin(t*3+side))
+        draw_rect(Rect2(-42,0,84,168), INK)
+        draw_rect(Rect2(-39,3,78,162),RED if level.guardian.second_form else Color("#176c62"))
+        draw_rect(Rect2(-33,8,66,152), GOLD,false,2)
+        var words := "听风" if side < 0 else "问武"
+        for i in 2:
+            draw_string(FONT,Vector2(-34,70+57*i),words[i],HORIZONTAL_ALIGNMENT_CENTER,68,43,GOLD)
+        draw_set_transform(Vector2.ZERO)

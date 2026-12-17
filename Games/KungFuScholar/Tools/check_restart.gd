@@ -21,6 +21,8 @@ func run():
             level.menu._select(0)
         level.step = level.Step.GUARD
         level.saved.fill(true)
+        level.walk.lit = 4
+        level.walk.leaves = 2
         level.lookout.page_found = true
         level.record.paper = true
         level.elapsed = 83
@@ -35,6 +37,7 @@ func run():
         await physics_frame
         ok = offered and level.step == level.Step.GUARD and level.lookout.read and level.lookout.page_found \
             and level.player.health == 2 and level.player.charged and level.elapsed >= 83 and level.hurt == 1 \
+            and level.walk.leaves == 2 and not level.badger.visible and not level.crane.visible \
             and not level.puppet.visible and not level.training_dummy.visible and level.guardian.shield \
             and absf(level.player.position.x - level.trial.guard_start) < 2
         for suffix in ["", ".bak", ".tmp"]:

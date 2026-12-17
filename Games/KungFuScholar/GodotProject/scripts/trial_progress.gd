@@ -66,6 +66,12 @@ func _decode(path: String) -> Dictionary:
             return {}
         if entry.medals < 0 or entry.medals > 3 or entry.best < 0:
             return {}
+        if entry.has("leaves") and not _counter(entry.leaves, 3):
+            return {}
+        if entry.has("mountain_version") and not _counter(entry.mountain_version,2):
+            return {}
+        if entry.has("previous_best") and (not entry.previous_best is float or not is_finite(entry.previous_best) or entry.previous_best < 0):
+            return {}
         for title in entry.poems:
             if not title is String:
                 return {}
@@ -73,6 +79,12 @@ func _decode(path: String) -> Dictionary:
         if run.is_empty():
             continue
         if not run.get("seals") is Array or not run.get("paper") is bool or not run.get("charged") is bool:
+            return {}
+        if run.has("legacy") and not run.legacy is bool:
+            return {}
+        if run.has("lamps") and not _counter(run.lamps, 4):
+            return {}
+        if run.has("leaves") and not _counter(run.leaves, 3):
             return {}
         for found in run.seals:
             if not found is bool:
@@ -84,6 +96,9 @@ func _decode(path: String) -> Dictionary:
             if not run.get(key) is float or run[key] < 0 or not is_finite(run[key]):
                 return {}
     return value
+
+static func _counter(value: Variant, limit: int) -> bool:
+    return value is float and value >= 0 and value <= limit and value == floor(value)
 
 func route(id: StringName) -> Dictionary:
     var key := str(id)

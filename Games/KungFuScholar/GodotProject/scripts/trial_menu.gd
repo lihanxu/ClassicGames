@@ -17,6 +17,8 @@ var info: Button
 var guide := preload("res://scripts/player_guide.gd").new()
 var mode := ""
 var medals := 0
+var route_stop := -1
+var pages := 0
 var _press := -1
 var _finger := -1
 
@@ -111,7 +113,7 @@ func present(state: String, title: String, text: String, extra: String, options:
     info.visible = settings.visible
     portrait.position = Vector2(210, 199 if state == "won" else 233)
     portrait.scale = Vector2.ONE * (0.96 if state == "won" else 1.15)
-    portrait.visible = state not in ["letter","farewell"]
+    portrait.visible = state not in ["letter","farewell"] and not (state == "pause" and route_stop >= 0)
     card.queue_redraw()
     _finger = -1
     _press = -1
@@ -198,6 +200,9 @@ func _art() -> void:
         card.draw_rect(Rect2(-17, y-4, 928, 3), GOLD)
         for x in [-25, 905]:
             card.draw_rect(Rect2(x, y-12, 14, 26), GOLD)
+    if mode == "pause" and route_stop >= 0:
+        _draw_route()
+        return
     var sun := Vector2(200, 213)
     card.draw_circle(sun, 145, Color("#efab5c"))
     card.draw_arc(sun, 154, 0.2, 5.9, 100, Color("#ca652c"), 3.5, true)
@@ -252,3 +257,28 @@ func _draw_letter():
         for point in [Vector2(-66,-44),Vector2(-45,-52),Vector2(-31,-32), Vector2(92,43)]:
             card.draw_circle(point,11,Color("#273844ac"))
     card.draw_set_transform(Vector2.ZERO)
+
+func _draw_route():
+    const FONT = preload("res://assets/fonts/MaShanZheng-Regular.ttf")
+    var trail := PackedVector2Array([Vector2(89,344),Vector2(187,349),Vector2(286,327),
+        Vector2(240,235),Vector2(114,224),Vector2(164,139),Vector2(284,129)])
+    var places := ["竹径","竹桥","登高","山楼","花廊","木偶","问武"]
+    card.draw_circle(Vector2(199,230),144,Color("#ecd59b"))
+    card.draw_arc(Vector2(199,230),149,0,TAU,96,Color("#b57838"),2,true)
+    for i in range(1,trail.size()):
+        var color := INK if i <= route_stop else Color("#aa8d64")
+        card.draw_dashed_line(trail[i-1],trail[i],color,4,9)
+    for i in trail.size():
+        var at := trail[i]
+        if i == route_stop:
+            card.draw_circle(at,33,Color("#cb6725"))
+            card.draw_circle(at,30,CREAM)
+        card.draw_circle(at,26, INK if i < route_stop else Color("#a3371a") if i == route_stop else Color("#685542"))
+        card.draw_string(FONT,at+Vector2(-26,8),places[i],HORIZONTAL_ALIGNMENT_CENTER,52,21,CREAM)
+        if i in [2,3,4]:
+            var found := (pages & (1 << (i-2))) != 0
+            var tag := at + Vector2(24,-31)
+            card.draw_rect(Rect2(tag-Vector2(12,14),Vector2(24,28)),INK)
+            card.draw_rect(Rect2(tag-Vector2(10,12),Vector2(20,24)),GOLD if found else CREAM)
+            card.draw_string(FONT,tag+Vector2(-11,7),"笺" if found else "?",HORIZONTAL_ALIGNMENT_CENTER,22,18,INK)
+    card.draw_string(FONT,Vector2(42,422),"朱圈标位置    问号藏画笺",HORIZONTAL_ALIGNMENT_CENTER,305,22,INK)
