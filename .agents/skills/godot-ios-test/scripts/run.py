@@ -20,10 +20,10 @@ ROOT = Path.cwd()
 if (ROOT / "Games/KungFuScholar/GodotProject/project.godot").is_file():
     ROOT = ROOT / "Games/KungFuScholar"
 CHECKS = ("player", "training", "fullscreen", "skill", "adventure")
-SHOTS = {"trial": ["title", "lesson", "lost", "seals", "guardian", "warning", "gate", "victory"],
+SHOTS = {"trial": ["title", "lesson", "wheel", "lost", "seals", "guardian", "warning", "gate", "victory"],
          "skill": ["poem", "correct", "ready", "power"],
          "training": ["combo", "jump", "reverse", "edge_left", "edge_right"]}
-REQUIRED = {"trial": ["Entry", "Post cleared", "Failure screen", "Retry", "Three seals", "Shield blocked",
+REQUIRED = {"trial": ["Entry", "Slide to reverse", "Stationary skill target", "Skill contrast restored", "Post cleared", "Failure screen", "Retry", "Three seals", "Shield blocked",
                       "Shield down", "Guardian defeated", "Trial won", "Fresh replay"],
             "skill": ["Complete poem", "Charge ready", "Hit 1 to 20", "Charge spent"],
             "training": ["Hit 5 to 0", "Round reset", "Two-finger jump", "Cleared post",

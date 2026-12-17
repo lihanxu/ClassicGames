@@ -1,0 +1,186 @@
+extends Control
+
+# Coordinates are in the 720-high canvas, relative to the safe area.
+const PAD_CENTER := Vector2(170, -96)
+const PAD_HALF := Vector2(140, 60)
+const DEAD_ZONE := 22.0
+const HIT_SLOP := 9.0
+const GOLD := Color("#f5d18b")
+const IVORY := Color("#fff2cb")
+const INK := Color("#092c2de8")
+
+var _track := StyleBoxFlat.new()
+var _pad_finger := -1
+var _direction := 0
+var _offset := 0.0
+var _actions: Array[Button] = []
+var _held: Dictionary[int, Button] = {}
+var _charged := false
+
+func _ready() -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
+	var half_size := Vector2(PAD_HALF.x - DEAD_ZONE, PAD_HALF.y * 2)
+	var side := Vector2((PAD_HALF.x + DEAD_ZONE) / 2, 0)
+	_button("move_left", "", PAD_CENTER - side, half_size)
+	_button("move_right", "", PAD_CENTER + side, half_size)
+	_actions.append(_button("jump", "跳", Vector2(-254, -86), Vector2.ONE * 114))
+	_actions.append(_button("attack", "攻", Vector2(-106, -98), Vector2.ONE * 136))
+	_actions.append(_button("skill", "技", Vector2(-219, -218), Vector2.ONE * 94))
+	for key in _actions:
+		var face := Node2D.new()
+		face.name = "Face"
+		face.show_behind_parent = true
+		face.draw.connect(_draw_face.bind(face, key))
+		key.add_child(face)
+	_track.bg_color = INK
+	_track.border_color = GOLD
+	_track.set_border_width_all(2)
+	_track.set_corner_radius_all(int(PAD_HALF.y))
+	_track.corner_detail = 18
+	_track.shadow_size = 6
+	_track.shadow_offset = Vector2(0, 4)
+	_track.shadow_color = Color("#08151890")
+	resized.connect(_reset_touches)
+
+func _button(action: String, caption: String, center: Vector2, extent: Vector2) -> Button:
+	var key := Button.new()
+	key.name = action
+	key.text = caption
+	key.focus_mode = FOCUS_NONE
+	key.mouse_filter = MOUSE_FILTER_IGNORE
+	key.toggle_mode = true
+	for state in ["normal", "pressed"]:
+		key.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	key.add_theme_color_override("font_color", IVORY)
+	key.add_theme_color_override("font_pressed_color", Color.WHITE)
+	key.add_theme_font_size_override("font_size", roundi(extent.x * 0.46))
+	key.position = center - extent / 2
+	key.size = extent
+	add_child(key)
+	key.set_anchors_preset(PRESET_BOTTOM_LEFT if center.x > 0 else PRESET_BOTTOM_RIGHT, true)
+	return key
+
+func set_charged(value: bool) -> void:
+	_charged = value
+	$skill.text = "拳" if value else "技"
+	$skill/Face.queue_redraw()
+	$attack/Face.queue_redraw()
+
+func fade_skill_near(distance: float) -> void:
+	# Keep the hit area stationary while a wheel or the player passes behind it.
+	$skill.modulate.a = lerpf(0.25, 1.0, smoothstep(66.0, 128.0, distance))
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_VISIBILITY_CHANGED:
+			if not is_visible_in_tree():
+				_reset_touches()
+		NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_EXIT_TREE:
+			_reset_touches()
+
+func _set_key(key: Button, down: bool) -> void:
+	key.set_pressed_no_signal(down)
+	if down:
+		Input.action_press(key.name)
+	else:
+		Input.action_release(key.name)
+	if key in _actions:
+		key.get_node("Face").queue_redraw()
+
+func _reset_touches() -> void:
+	_pad_finger = -1
+	_slide(0)
+	for key in _held.values():
+		_set_key(key, false)
+	_held.clear()
+
+func _slide(dx: float) -> void:
+	# A narrower stop threshold prevents flicker at the edge of neutral.
+	var next := 0
+	if absf(dx) >= DEAD_ZONE or (_direction * dx > 12):
+		next = 1 if dx > 0 else -1
+	if _direction != next:
+		if _direction:
+			_set_key($move_left if _direction < 0 else $move_right, false)
+		_direction = next
+		if _direction:
+			_set_key($move_left if _direction < 0 else $move_right, true)
+	_offset = clampf(dx, -82, 82)
+	queue_redraw()
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		return
+	var point: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
+	var index: int = event.index
+	var relative := point - (PAD_CENTER + Vector2(0, size.y))
+	# Keep the original finger even when it drifts outside the pad. Only a
+	# fresh press may trigger an action, never a swipe across another button.
+	if event is InputEventScreenDrag:
+		if index == _pad_finger:
+			_slide(relative.x)
+		elif not _held.has(index):
+			return
+	elif not event.pressed or event.canceled:
+		if index == _pad_finger:
+			_pad_finger = -1
+			_slide(0)
+		elif _held.has(index):
+			_set_key(_held[index], false)
+			_held.erase(index)
+		else:
+			return
+	elif Rect2(-PAD_HALF, PAD_HALF * 2).grow(HIT_SLOP).has_point(relative):
+		if _pad_finger == -1:
+			_pad_finger = index
+			_slide(relative.x)
+	else:
+		for key in _actions:
+			if point.distance_to(key.get_rect().get_center()) <= key.size.x / 2 + HIT_SLOP:
+				if not key.button_pressed:
+					_held[index] = key
+					_set_key(key, true)
+				get_viewport().set_input_as_handled()
+				return
+		return
+	get_viewport().set_input_as_handled()
+
+func _draw() -> void:
+	var center := PAD_CENTER + Vector2(0, size.y)
+	draw_style_box(_track, Rect2(center - PAD_HALF, PAD_HALF * 2))
+	for side in [-1, 1]:
+		if side != _direction:
+			_arrow(center + Vector2(side * 99, 0), side, IVORY)
+	var puck := center + Vector2(_offset, 0)
+	draw_circle(puck, 46, Color("#0a171cbd"), true, -1, true)
+	draw_circle(puck, 43, Color("#ffc761") if _pad_finger >= 0 else Color("#e9c582"), true, -1, true)
+	draw_circle(puck, 38, Color("#8b5826"), false, 2, true)
+	if _direction:
+		_arrow(puck + Vector2(_direction * 9, 0), _direction, INK)
+	else:
+		for x in [-11, 0, 11]:
+			var h := 17 if x == 0 else 12
+			draw_line(puck + Vector2(x, -h), puck + Vector2(x, h), Color("#805029"), 4, true)
+
+func _draw_face(face: Node2D, key: Button) -> void:
+	var pos := key.size / 2
+	var radius := key.size.x / 2
+	var powered := _charged and key != $jump
+	var fill := INK
+	if key == $attack:
+		fill = Color("#ac311ff2")
+	elif key == $skill:
+		fill = Color("#116652ed")
+	if powered:
+		face.draw_circle(pos, radius + 5, Color("#ffc54d"), false, 4, true)
+	if key.button_pressed:
+		radius -= 4
+		fill = Color("#d76a22") if key == $attack or powered else Color("#218779")
+	face.draw_circle(pos + Vector2(0, 4), radius + 2, Color("#071d2399"), true, -1, true)
+	face.draw_circle(pos, radius, fill, true, -1, true)
+	face.draw_circle(pos, radius - 1.5, IVORY if key.button_pressed else GOLD, false, 3, true)
+	face.draw_circle(pos, radius - 8, Color("#ffdf997e"), false, 1.5, true)
+
+func _arrow(tip: Vector2, side: int, color: Color) -> void:
+	var arrow := PackedVector2Array([tip + Vector2(-side * 18, -19), tip, tip + Vector2(-side * 18, 19)])
+	draw_polyline(arrow, color, 9, true)

@@ -33,6 +33,7 @@ func punch() -> void:
     await tick(31)
 
 func run() -> void:
+    root.size = Vector2i(2622, 1206)
     change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
     await scene_changed
     game = current_scene
@@ -55,6 +56,15 @@ func run() -> void:
     for i in 5:
         await punch()
     check(game.step == game.Step.TRAIL and not game.training_dummy.visible,"Broken post")
+    var skill_key: Button = game.ui.get_node("skill")
+    var target := skill_key.get_global_rect()
+    touch(0, "move_right", true)
+    for i in 98:
+        if skill_key.modulate.a < 0.35:
+            break
+        await tick(1)
+    touch(0, "move_right", false)
+    check(skill_key.modulate.a < 0.35 and skill_key.get_global_rect() == target, "See wheel through stationary skill key")
     await walk(3480)
     await tick(10)
     print("Lost: ",player.position," hp=",player.health," state=",game.menu.mode)
@@ -73,6 +83,7 @@ func run() -> void:
     print("Collected: ",game.saved," hp=",player.health)
     check(game.step == game.Step.GUARD and game.saved.count(true) == 3,"All seals")
     await walk(4271)
+    check(is_equal_approx(skill_key.modulate.a, 1.0), "Restore skill contrast")
     await punch()
     check(game.guardian.shield and game.guardian.hp == 90,"Shield blocks jab")
     await press(KEY_K)

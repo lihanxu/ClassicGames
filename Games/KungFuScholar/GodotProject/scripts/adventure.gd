@@ -169,6 +169,8 @@ func _update_goal():
         Step.POST:
             ui.get_node("CourtTitle").text = "一    破桩"
             goal = "向右靠近木桩，按攻连续出拳"
+            if OS.has_feature("mobile") and player.position.x < training_dummy.position.x - 125:
+                goal = "左手向右滑，靠近木桩后连点攻"
             if player.position.x > training_dummy.position.x:
                 goal = "向左转身，击破木桩才能前进"
         Step.TRAIL:
@@ -192,6 +194,15 @@ func _update_goal():
         hint.set_meta("danger", danger)
         hint.add_theme_stylebox_override("normal", _style(Color("#ad3018") if danger else Color("#113933ed"),19,2))
 
+func _skill_clearance(center: Vector2) -> float:
+    var nearest := super(center)
+    if step == Step.TRAIL:
+        var to_view := path.get_global_transform_with_canvas()
+        for i in SEALS.size():
+            if not saved[i]:
+                nearest = minf(nearest, center.distance_to(to_view * Vector2(wheel_x(i), 630)))
+    return nearest
+
 func wheel_x(index: int) -> float:
     return SEALS[index] + 54 * sin(clock * (1.7 + index*0.5) + index * 2)
 
@@ -206,7 +217,7 @@ func _damage():
     _notify("损失一点体力，跳起躲避")
     if player.health <= 0:
         ui.hide()
-        var tip := "红色预警出现后，起跳避开地波" if step == Step.GUARD else "在滚轮前起跳，按住方向键越过它"
+        var tip := "红色预警出现后，起跳避开地波" if step == Step.GUARD else "按住方向，在滚轮前起跳"
         menu.present("lost", "再试一次", "字印和已通过的试炼会保留", tip,
             [["本段重试","retry"], MENU])
 

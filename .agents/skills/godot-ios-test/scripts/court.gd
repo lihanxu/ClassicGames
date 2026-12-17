@@ -102,7 +102,14 @@ func layout():
             check(safe.grow(-10).encloses(area), "Safe " + item.name + " " + str(area))
 
 func approach():
-    finger(0, "move_right", true)
+    finger(0, "move_left", true)
+    await tick(3)
+    check(player.velocity.x < 0, "Hold left")
+    var slide := InputEventScreenDrag.new()
+    slide.index = 0
+    slide.position = scene.ui.get_node("move_right").get_global_rect().get_center()
+    get_tree().root.push_input(slide, true)
+    check(Input.is_action_pressed("move_right") and not Input.is_action_pressed("move_left"), "Slide to reverse")
     await tick(20)
     check(player.velocity.x > 0 and player.sprite.animation == &"run", "Run")
     await tick(28)
@@ -238,6 +245,18 @@ func trial():
     for i in 5:
         await jab()
     check(scene.step == scene.Step.TRAIL, "Post cleared")
+    var skill_key: Button = scene.ui.get_node("skill")
+    var original := skill_key.get_global_rect()
+    finger(0, "move_right", true)
+    for i in 100:
+        if skill_key.modulate.a < 0.35 or player.position.x >= 1450:
+            break
+        await tick(1)
+    finger(0, "move_right", false)
+    check(skill_key.get_global_rect() == original, "Stationary skill target")
+    if get_viewport().get_visible_rect().size.y <= 720:
+        check(skill_key.modulate.a < 0.35, "Wheel visible behind skill")
+    await shot("wheel")
     await walk_to(3480)
     check(scene.menu.mode == "lost", "Failure screen")
     await shot("lost")
@@ -261,6 +280,7 @@ func trial():
     await walk_to(scene.BOSS_X - 80)
     await jab()
     check(scene.guardian.shield and scene.guardian.hp == 90, "Shield blocked")
+    check(is_equal_approx(skill_key.modulate.a, 1.0), "Skill contrast restored")
     await shot("guardian")
     finger(1,"skill",true)
     await tick(4)

@@ -5,7 +5,8 @@ extends Node2D
 @onready var training_dummy := $TrainingDummy
 @onready var floor_y := shadow.position.y
 var court_width := 3200
-var ui: Control
+const TouchControls := preload("res://scripts/touch_controls.gd")
+var ui: TouchControls
 var combo_label: Label
 var combo_tween: Tween
 var charge_label: Label
@@ -66,15 +67,20 @@ func _process(_delta: float) -> void:
 	shadow.scale = Vector2.ONE * (1.0 - height * 0.5)
 	shadow.modulate.a = 1.0 - height * 0.55
 	training_dummy.update_plate(player.global_position)
+	if ui.visible:
+		ui.fade_skill_near(_skill_clearance(ui.get_node("skill").get_global_rect().get_center()))
+
+func _skill_clearance(center: Vector2) -> float:
+	var torso := player.get_global_transform_with_canvas() * Vector2(0, -65)
+	return center.distance_to(torso)
 
 func _create_touch_hud() -> void:
 	var hud_layer := CanvasLayer.new()
 	hud_layer.name = "HUD"
 	add_child(hud_layer)
-	ui = Control.new()
+	ui = TouchControls.new()
 	ui.name = "Controls"
 	hud_layer.add_child(ui)
-	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var plaque := Panel.new()
 	plaque.position = Vector2(28, 24)
@@ -107,18 +113,11 @@ func _create_touch_hud() -> void:
 		hints.set_anchors_preset(Control.PRESET_CENTER_BOTTOM, true)
 		hints.add_theme_stylebox_override("normal", _style(Color("#102c2cc9"), 21))
 
-	_add_action_button(ui, "", "move_left", Vector2(80, -104), 88)
-	_add_action_button(ui, "", "move_right", Vector2(184, -104), 88)
-	_add_action_button(ui, "跳", "jump", Vector2(-154, -104), 96)
-	_add_action_button(ui, "攻", "attack", Vector2(-272, -72), 92)
-	_add_action_button(ui, "技", "skill", Vector2(-60, -60), 76)
-
 func _leave_practice(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		get_tree().change_scene_to_file.call_deferred("res://scenes/main/adventure.tscn")
 
 func _open_scroll() -> void:
-	# Hiding TouchScreenButtons releases any fingers held over the court.
 	ui.hide()
 	scroll.open()
 
@@ -129,9 +128,7 @@ func _return_to_court(solved: bool) -> void:
 
 func _show_charge(ready: bool) -> void:
 	charge_label.visible = ready
-	var skill: Button = ui.get_node("skill")
-	skill.text = "拳" if ready else "技"
-	skill.add_theme_stylebox_override("normal", _style(Color("#bc4924") if ready else Color("#126453"), 76, 3))
+	ui.set_charged(ready)
 
 func _on_streak_changed(count: int, duration: float) -> void:
 	if combo_tween:
@@ -158,44 +155,6 @@ func _label(parent: Control, caption: String, rect: Rect2, size_px: int) -> Labe
 	label.size = rect.size
 	parent.add_child(label)
 	return label
-
-func _add_action_button(parent: Control, caption: String, action: String, center: Vector2, diameter: int) -> void:
-	var button := Button.new()
-	button.name = action
-	button.text = caption
-	button.size = Vector2.ONE * diameter
-	button.position = center - button.size / 2.0
-	button.focus_mode = Control.FOCUS_NONE
-	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.toggle_mode = true
-	button.add_theme_font_size_override("font_size", 38)
-	button.add_theme_color_override("font_color", Color("#fff3cf"))
-	var base := Color("#a22e1bea") if action == "attack" else Color("#103335df")
-	button.add_theme_stylebox_override("normal", _style(base, diameter, 3))
-	button.add_theme_stylebox_override("pressed", _style(Color("#cc6b28"), diameter, 3))
-	if action == "skill":
-		button.add_theme_stylebox_override("normal", _style(Color("#126453"), diameter, 3))
-	parent.add_child(button)
-	button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT if center.x > 0 else Control.PRESET_BOTTOM_RIGHT, true)
-	if caption.is_empty():
-		var arrow := Polygon2D.new()
-		arrow.polygon = PackedVector2Array([Vector2(-10, -15), Vector2(12, 0), Vector2(-10, 15)])
-		arrow.position = button.size / 2.0
-		arrow.scale.x = -1 if action == "move_left" else 1
-		arrow.color = Color("#fff3cf")
-		button.add_child(arrow)
-
-	# A separate touch index lets the player keep moving while jumping.
-	var hit_area := CircleShape2D.new()
-	hit_area.radius = diameter * 0.5
-	var touch := TouchScreenButton.new()
-	touch.shape = hit_area
-	touch.shape_centered = false
-	touch.position = button.size / 2.0
-	touch.action = action
-	touch.pressed.connect(func(): button.set_pressed_no_signal(true))
-	touch.released.connect(func(): button.set_pressed_no_signal(false))
-	button.add_child(touch)
 
 func _style(color: Color, radius: int, border: int = 1) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

@@ -10,6 +10,64 @@ const CASES := [
     [Vector2i(1280, 720), Rect2i(0, 0, 1280, 720)],
 ]
 
+func drag(index: int, point: Vector2) -> void:
+    var event := InputEventScreenDrag.new()
+    event.index = index
+    event.position = root.get_stretch_transform() * point
+    root.push_input(event)
+
+func check_pad() -> void:
+    var ui: Control = current_scene.ui
+    var left: Vector2 = ui.get_node("move_left").get_global_rect().get_center()
+    var right: Vector2 = ui.get_node("move_right").get_global_rect().get_center()
+    var center := (left + right) / 2
+    var press := InputEventScreenTouch.new()
+    press.index = 0
+    press.position = center
+    press.pressed = true
+    root.push_input(press, true)
+    check(is_zero_approx(Input.get_axis("move_left", "move_right")), "Start on neutral")
+    drag(0, left)
+    touch(1, "move_right", true)
+    touch(1, "move_right", false)
+    touch(1, "jump", true)
+    await tick(3)
+    check(player.velocity.x < 0 and player.velocity.y < 0, "Second finger jumps without stealing direction")
+    drag(0, center)
+    await tick(2)
+    check(is_zero_approx(player.velocity.x) and Input.is_action_pressed("jump"), "Neutral during jump")
+    drag(0, center + Vector2(16, 0))
+    check(not Input.is_action_pressed("move_right"), "Ignore drift near neutral")
+    drag(0, right + Vector2(0, -128))
+    await tick(2)
+    check(player.velocity.x > 0 and not Input.is_action_pressed("move_left"), "Slide across with vertical drift")
+    drag(0, center + Vector2(16, 0))
+    check(Input.is_action_pressed("move_right"), "Hold at neutral boundary")
+    drag(1, ui.get_node("skill").get_global_rect().get_center())
+    check(not Input.is_action_pressed("skill"), "Drags cannot open scroll")
+    touch(1, "jump", false)
+    drag(0, left)
+    check(Input.is_action_pressed("move_left") and not Input.is_action_pressed("move_right"), "Reverse directly")
+    touch(0, "attack", false)
+    check(not Input.is_action_pressed("move_left"), "Release outside pad")
+    touch(0, "move_right", true)
+    var cancel := InputEventScreenTouch.new()
+    cancel.index = 0
+    cancel.canceled = true
+    root.push_input(cancel, true)
+    check(not Input.is_action_pressed("move_right"), "Cancelled movement")
+    touch(0, "move_right", true)
+    var attack: Rect2 = ui.get_node("attack").get_global_rect()
+    press.index = 1
+    press.position = attack.get_center() + Vector2(attack.size.x / 2 + 6, 0)
+    root.push_input(press, true)
+    check(Input.is_action_pressed("attack"), "Attack accepts thumb just outside ring")
+    ui.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    check(not Input.is_action_pressed("move_right") and not Input.is_action_pressed("attack"), "Focus loss")
+    drag(0, left)
+    check(not Input.is_action_pressed("move_left"), "Ignore orphan drag")
+    await tick(60)
+
 func run() -> void:
     change_scene_to_file("res://scenes/main/main.tscn")
     await scene_changed
@@ -57,13 +115,7 @@ func run() -> void:
         root.push_input(finger)
         await tick(2)
         check(not paused, "Return after resize")
-        touch(0, "move_left", true)
-        touch(1, "jump", true)
-        await tick(3)
-        check(player.velocity.x < 0 and player.velocity.y < 0, "Dual input after resize")
-        touch(1, "jump", false)
-        touch(0, "move_left", false)
-        await tick(60)
+        await check_pad()
         await check_court()
         player.position.x = 640
     print("Fullscreen checks: ", "FAILED" if failed else "PASS")
