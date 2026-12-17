@@ -24,7 +24,12 @@ var hurt := 0
 var immune := 0.0
 var saved: Array[bool] = []
 var pulse := -1.0
-var cooldown := 2.5
+const WAVE_SPEED := 420.0
+const WAVE_REACH := 48.0
+const JUMP_MARK := 187.0
+const MARK_HALF := 34.0
+const CLIMB_MARK := 510.0
+var cooldown := 0.0
 var hint: Label
 var lives: Label
 var pause_button: Button
@@ -46,6 +51,7 @@ func _ready():
         return
     saved.resize(trial.seals.size())
     saved.fill(false)
+    cooldown = trial.first_wave_delay
     court_width = trial.length
     training_dummy.position.x = trial.post_x
     $Terrain/Floor.shape = $Terrain/Floor.shape.duplicate()
@@ -224,7 +230,7 @@ func _continue_run():
         puppet.hide()
     var x := 640.0
     match step:
-        Step.TRAIL: x = trial.trail_start
+        Step.TRAIL: x = _trail_spawn()
         Step.LOOKOUT: x = trial.lookout_x - 550
         Step.PUPPET: x = trial.puppet_x - 480
         Step.GUARD: x = trial.guard_start
@@ -344,7 +350,7 @@ func _action(action: String):
         "retry":
             attempts += 1
             player.health = player.max_health
-            var spawn := trial.trail_start if step == Step.TRAIL else trial.guard_start
+            var spawn := _trail_spawn() if step == Step.TRAIL else trial.guard_start
             if step == Step.PUPPET:
                 puppet.reset()
                 spawn = trial.puppet_x - 480
@@ -360,7 +366,7 @@ func _action(action: String):
             combo_left = 0
             combo_label.hide()
             pulse = -1
-            cooldown = 2.5
+            cooldown = trial.first_wave_delay
             immune = 1.0
             _checkpoint()
             _notify("继续挑战，加油！")
@@ -382,6 +388,23 @@ func _notify(text: String, duration := 1.2):
     notice = text
     notice_left = duration
 
+func _trail_spawn() -> float:
+    var next := saved.find(false)
+    if next <= 0:
+        return trial.trail_start
+    return maxf(trial.trail_start, trial.seals[next] - 330.0)
+
+func _wave_due() -> bool:
+    if guardian.shield:
+        return false
+    var approaching := pulse > 0
+    var dx := (pulse if approaching else trial.boss_x - 80) - player.position.x
+    var remaining := 0.0 if approaching else cooldown
+    # The wave travels left. The player may be running towards it, or retreating.
+    var separation := dx - player.velocity.x * remaining
+    remaining += maxf(0.0, separation - WAVE_REACH) / maxf(1.0, WAVE_SPEED + player.velocity.x)
+    return dx >= -WAVE_REACH and remaining <= 0.48 and player.position.x >= trial.boss_x - 795
+
 func _update_goal():
     lives.text = "体力   %d / %d" % [player.health, player.max_health]
     var goal := ""
@@ -396,16 +419,32 @@ func _update_goal():
         Step.TRAIL:
             ui.get_node("CourtTitle").text = "二    集印"
             var next := saved.find(false)
-            var direction := "向左" if next >= 0 and player.position.x > trial.seals[next] + 55 else "向右"
-            goal = "%s跑跳，越过滚轮收集字印    %d / %d" % [direction, saved.count(true), saved.size()]
+            if next >= 0:
+                var dx := trial.seals[next] - player.position.x
+                var cue := "向右跑，到金色脚印处跳起" if dx >= 0 else "向左折返，到脚印处跳起"
+                if not player.is_on_floor():
+                    cue = "空中靠近字印"
+                elif absf(dx) <= JUMP_MARK + MARK_HALF + 6.0:
+                    # Run before the player node. Allow one tick of movement.
+                    notice_left = 0
+                    if absf(dx) <= 76:
+                        cue = "原地起跳，收下字印"
+                    elif player.velocity.x * signf(dx) < 290 and absf(dx) > 145:
+                        cue = "推远摇杆，向前跳"
+                    else:
+                        cue = "现在跳！越过滚轮"
+                goal = "%s    %d / %d" % [cue, saved.count(true), saved.size()]
         Step.LOOKOUT:
             ui.get_node("CourtTitle").text = "二    登高"
             var dx := player.position.x - trial.lookout_x
-            goal = "跳上左边的矮台，再跳到诗印处"
-            if dx > -100 and player.position.y > 600:
-                goal = "回到左侧矮台，分两次跳上去"
-            elif player.position.y <= 570:
-                goal = "向右跳上高台，找回诗句"
+            goal = "跑到金色脚印处，向右跳上矮台"
+            if player.position.y <= 570:
+                goal = "踩上矮台再跳，登上高台"
+            elif dx > -345:
+                goal = "回到左侧脚印处，向右跑跳"
+            elif absf(dx + CLIMB_MARK) <= MARK_HALF + 6:
+                goal = "现在跳！落到矮台再跳一次"
+                notice_left = 0
         Step.PUPPET:
             ui.get_node("CourtTitle").text = "二    破阵"
             goal = "靠近木偶，跳过横扫再出拳"
@@ -420,7 +459,7 @@ func _update_goal():
             ui.get_node("CourtTitle").text = "试炼完成"
             goal = "向右走进山门"
     hint.text = notice if notice_left > 0 else goal
-    var danger := step == Step.GUARD and (guardian.warning > 0.45 or (pulse > 0 and pulse > player.position.x-60))
+    var danger := step == Step.GUARD and _wave_due()
     if danger:
         hint.text = "快跳！躲开地波"
     if step == Step.PUPPET and puppet.phase == puppet.Phase.RAISE:
@@ -440,7 +479,7 @@ func _control_clearance(center: Vector2) -> float:
     return nearest
 
 func wheel_x(index: int) -> float:
-    return trial.seals[index] + trial.wheel_travel * sin(clock * (1.7 + index*0.5) + index * 2)
+    return trial.seals[index] + trial.wheel_radius(index) * sin(clock * (1.7 + index*0.5) + index * 2)
 
 func _read_page():
     ui.hide()
@@ -457,7 +496,7 @@ func _leave_lookout():
     _checkpoint()
     effects.play("charge")
     ui.show()
-    _notify("记住这句诗，点卷轴可为竹影拳蓄力", 2.5)
+    _notify("记住这句诗，点卷轴可为竹影拳蓄力", 1.7)
 
 func _lookout_tick():
     var dx := player.position.x - trial.lookout_x
@@ -471,7 +510,8 @@ func _lookout_tick():
     if step != Step.LOOKOUT:
         return
     player.position.x = minf(player.position.x, trial.lookout_x + 260)
-    if player.is_on_floor() and absf(dx) < 92 and absf(player.position.y - (floor_y + Lookout.UPPER.y)) < 3:
+    # Any supported landing on the upper platform counts, even at its edge.
+    if player.is_on_floor() and absf(player.position.y - (floor_y + Lookout.UPPER.y)) < 3:
         player.velocity = Vector2.ZERO
         scroll.start_with(trial.first_poem)
         page = 0
@@ -543,8 +583,8 @@ func _guard_tick(delta: float):
         effects.play("wave")
         guardian.warning = 0
     if pulse > 0:
-        pulse -= 420*delta
-        if absf(player.position.x-pulse) < 48 and player.position.y > 605:
+        pulse -= WAVE_SPEED * delta
+        if absf(player.position.x-pulse) < WAVE_REACH and player.position.y > 605:
             _damage()
         if pulse < trial.boss_x-750:
             pulse = -1
@@ -572,7 +612,7 @@ func _physics_process(delta: float):
                 path.burst(training_dummy.position + Vector2(0,-62),Color("#ffdb68"))
                 effects.play("seal")
                 combo_label.hide()
-                _notify("破桩成功！向右收集字印",1.5)
+                _notify("破桩成功！向右收集字印", 0.85)
         Step.TRAIL:
             player.position.x = minf(player.position.x,trial.trail_limit())
             for i in trial.seals.size():
@@ -584,13 +624,13 @@ func _physics_process(delta: float):
                         _checkpoint()
                     effects.play("seal")
                     path.burst(Vector2(trial.seals[i],447),Color("#ffe682"))
-                    _notify("收集字印    %s    %d / %d" % [trial.seal_text[i], saved.count(true), saved.size()],0.8)
+                    _notify("收集字印    %s    %d / %d" % [trial.seal_text[i], saved.count(true), saved.size()],0.55)
                 elif absf(player.position.x-wheel_x(i)) < 48 and player.position.y > 601:
                     _damage()
             if not saved.has(false):
                 if lookout:
                     step = Step.LOOKOUT
-                    _notify("欲穷千里目……登上观景台找下句", 2.2)
+                    _notify("欲穷千里目……登上观景台找下句", 1.35)
                 else:
                     step = Step.PUPPET if trial.puppet_x > 0 else Step.GUARD
                     _notify("字印集齐！前方有机关木偶" if step == Step.PUPPET else "字印集齐！点卷轴答题，向右破盾", 1.8)

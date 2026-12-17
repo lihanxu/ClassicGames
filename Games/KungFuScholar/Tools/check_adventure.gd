@@ -43,6 +43,11 @@ func check_definitions() -> void:
     broken.seals = PackedFloat32Array([1680, 1670, 3150])
     check(not broken.validate().is_empty(), "Reject reversed positions")
     broken.seals = first.seals.duplicate()
+    broken.wheel_scales = PackedFloat32Array([0, 1])
+    check(not broken.validate().is_empty(), "Reject missing wheel scale")
+    broken.wheel_scales = first.wheel_scales.duplicate()
+    check(first.wheel_radius(0) == 0 and first.wheel_radius(1) == 27 and first.wheel_radius(2) == 54, "Progressive hazards")
+    check(other.wheel_radius(0) == 24 and other.first_wave_delay == 2.5, "Prototype defaults")
     broken.finish = broken.boss_x
     check(not broken.validate().is_empty(), "Reject inaccessible gate")
     check(first.validate().is_empty(), "Validation leaves shared resource intact")
@@ -128,15 +133,24 @@ func run() -> void:
     check(paused and game.menu.mode == "lost","Failure")
     await option(game.menu.buttons[0])
     check(not paused and player.health==3 and game.attempts==1,"Checkpoint retry")
-    for x in game.trial.seals:
-        await walk(x-155)
-        touch(0,"move_right",true)
-        touch(1,"jump",true)
+    # Keep the stick held all the way through. Jump early, on cue, and late.
+    touch(0, "move_right", true)
+    for i in 3:
+        var x: float = game.trial.seals[i]
+        for frame in 170:
+            if player.position.x >= x - [220, 187, 155][i]:
+                break
+            await tick(1)
+        check(game.hint.text.contains("现在跳"), "Takeoff cue " + str(i))
+        touch(1, "jump", true)
         await tick(4)
-        touch(1,"jump",false)
-        await tick(52)
-        touch(0,"move_right",false)
-        await tick(5)
+        touch(1, "jump", false)
+        await tick(55)
+        if i < 2:
+            check(is_equal_approx(game._trail_spawn(), game.trial.seals[i+1] - 330), "Resume before missed seal")
+    touch(0, "move_right", false)
+    await tick(5)
+    check(player.health == 3, "No damage at the edges of the takeoff zone")
     print("Collected: ",game.saved," hp=",player.health)
     check(game.step == game.Step.LOOKOUT and game.saved.count(true) == 3, "All seals")
     await option(game.pause_button)
@@ -216,8 +230,15 @@ func run() -> void:
     await tick(80)
     await punch()
     check(not game.guardian.shield and game.guardian.hp == 60,"Poem breaks shield")
-    await tick(85)
-    check(game.guardian.warning > 0.2,"Warning")
+    for i in 55:
+        if game._wave_due():
+            break
+        await tick(1)
+    check(game.guardian.warning > 0.5 and game.hint.text.contains("快跳"), "Cue before first wave")
+    var at_guard := player.position.x
+    player.position.x -= 300
+    check(not game._wave_due(), "Wave cue waits for travel time")
+    player.position.x = at_guard
     await press(KEY_SPACE)
     await tick(58)
     check(player.health==3,"Dodged ground wave")
@@ -245,6 +266,7 @@ func run() -> void:
     await tick(16)
     game = current_scene
     check(game.started and not paused and game.step == game.Step.POST and game.player.health == 3 and not game.saved.has(true),"Fresh replay")
+    await check_edge_cases()
     await press(KEY_ESCAPE)
     await option(game.menu.buttons[2])
     check(game.menu.mode == "book" and game.menu.headline.text == "竹影拳谱", "Learned skill")
@@ -262,3 +284,41 @@ func run() -> void:
     check(not paused and current_scene.scene_file_path.ends_with("/main.tscn"),"Practice")
     print("Adventure checks: ", "FAILED" if failed else "PASS")
     quit(1 if failed else 0)
+
+func check_edge_cases():
+    player = game.player
+    # Leave a gap in the seal sequence and lose the last heart at that wheel.
+    game.step = game.Step.TRAIL
+    game._remove_post()
+    game.saved.assign([true, false, true])
+    player.health = 1
+    player.position.x = game.wheel_x(1)
+    await tick(5)
+    check(game.menu.mode == "lost", "Can lose midway with a missed seal")
+    if game.menu.mode != "lost":
+        return
+    await option(game.menu.buttons[0])
+    check(absf(player.position.x - (game.trial.seals[1] - 330)) < 1 and game.saved.count(true) == 2, "Retry at first missing seal")
+    await option(game.pause_button)
+    await option(game.menu.buttons[1])
+    await tick(8)
+    game = current_scene
+    player = game.player
+    await option(game.menu.buttons[0])
+    check(game.step == game.Step.TRAIL and game.saved == [true, false, true] and absf(player.position.x - (game.trial.seals[1] - 330)) < 1, "Continue at first missing seal")
+    # Two running jumps from slightly beyond the marker land on the far lip.
+    game.saved.fill(true)
+    await tick(3)
+    player.position.x = game.trial.lookout_x - 446
+    touch(0, "move_right", true)
+    for i in 2:
+        touch(1, "jump", true)
+        await tick(3)
+        touch(1, "jump", false)
+        await tick(39 if i == 0 else 56)
+    touch(0, "move_right", false)
+    var offset: float = player.position.x - game.trial.lookout_x
+    print("Upper landing dx: ", offset)
+    check(offset > 92 and game.menu.mode == "lookout", "Upper edge triggers dialogue")
+    if game.menu.mode == "lookout":
+        await option(game.menu.buttons[1])

@@ -25,6 +25,8 @@ extends Resource
 
 @export_group("Challenge")
 @export_range(0, 60) var wheel_travel: int = 54
+@export var wheel_scales: PackedFloat32Array
+@export_range(1.2, 6.0, 0.05) var first_wave_delay := 2.5
 @export_range(30, 300, 10) var guard_hp: int = 90
 @export_range(2.0, 6.0, 0.1) var wave_interval: float = 2.6
 
@@ -38,6 +40,9 @@ func trail_limit() -> float:
     if lookout_x > 0:
         return lookout_x - 740
     return puppet_x - 1030 if puppet_x > 0 else guard_start - 270
+
+func wheel_radius(index: int) -> float:
+    return wheel_travel * (1.0 if wheel_scales.is_empty() else wheel_scales[index])
 
 func validate() -> String:
     if not String(id).is_valid_identifier():
@@ -71,6 +76,13 @@ func validate() -> String:
         return "集印出口或守关检查点过近"
     if finish - boss_x < 420 or length - finish < 240 or length <= 3200:
         return "山门须位于守关者之后，并预留场景边界"
+    if not wheel_scales.is_empty() and wheel_scales.size() != seals.size():
+        return "每个滚轮对应一个移动幅度系数，或留空统一使用默认值"
+    for scale in wheel_scales:
+        if not is_finite(scale) or scale < 0 or scale > 1:
+            return "滚轮幅度系数应在 0 到 1 之间"
+    if not is_finite(first_wave_delay) or first_wave_delay < 1.2:
+        return "破盾后须至少留出 1.2 秒观察地波"
     if wheel_travel < 0 or wheel_travel > 60 or guard_hp < 30 or wave_interval < 2:
         return "检查滚轮振幅、守关者体力与地波间隔"
     return ""

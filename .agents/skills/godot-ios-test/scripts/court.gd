@@ -321,18 +321,28 @@ func trial():
         return
     await button_tap(scene.menu.buttons[0])
     check(scene.attempts == 1 and player.health == 3, "Retry")
-    for x in scene.trial.seals:
-        await walk_to(x - 155)
-        finger(0, "move_right", true)
+    var trail_begin: float = scene.elapsed
+    finger(0, "move_right", true)
+    for i in 3:
+        var x: float = scene.trial.seals[i]
+        for frame in 160:
+            if player.position.x >= x - (220 if i == 0 else 186):
+                break
+            await tick(1)
+        check(scene.hint.text.contains("现在跳"), "Takeoff cue " + str(i))
+        if i == 0:
+            await shot("takeoff")
         finger(1, "jump", true)
         await tick(4)
         finger(1, "jump", false)
         await tick(21)
-        if x == scene.trial.seals[0]:
+        if i == 0:
             await shot("seals")
-        await tick(30)
-        finger(0, "move_right", false)
-        await tick(6)
+        await tick(33)
+    finger(0, "move_right", false)
+    await tick(3)
+    record("Continuous trail %.2fs" % (scene.elapsed - trail_begin))
+    check(player.health == 3 and scene.elapsed - trail_begin < 6.2, "Continuous trail")
     check(scene.saved.count(true) == 3, "Three seals")
     await button_tap(scene.pause_button)
     await button_tap(scene.menu.buttons[1])
@@ -346,16 +356,25 @@ func trial():
     await shot("continue_game")
     await button_tap(scene.menu.buttons[0])
     check(scene.step == scene.Step.LOOKOUT and scene.attempts == 1 and scene.saved.count(true) == 3, "Resume progress")
-    await walk_to(scene.trial.lookout_x - 430)
     await shot("lookout")
-    for frames in [34, 39]:
-        finger(0, "move_right", true)
-        finger(1, "jump", true)
-        await tick(4)
-        finger(1, "jump", false)
-        await tick(frames - 4)
-        finger(0, "move_right", false)
-        await tick(25)
+    finger(0, "move_right", true)
+    for i in 24:
+        if player.position.x >= scene.trial.lookout_x - 510:
+            break
+        await tick(1)
+    check(scene.hint.text.contains("现在跳"), "Lookout cue")
+    finger(1, "jump", true)
+    await tick(3)
+    finger(1, "jump", false)
+    # Press just before the lower landing, without lifting the movement finger.
+    await tick(39)
+    finger(1, "jump", true)
+    await tick(3)
+    finger(1, "jump", false)
+    await tick(12)
+    check(player.velocity.y < 0 and player.position.y < 550, "Climb without stopping")
+    await tick(46)
+    finger(0, "move_right", false)
     check(scene.menu.mode == "lookout" and scene.menu.message.text.contains("更上一层楼"), "Poem on summit")
     await shot("story")
     if scene.menu.mode != "lookout":
@@ -405,6 +424,7 @@ func trial():
         if scene.guardian.warning >= 0.56:
             break
         await tick(1)
+    check(scene.hint.text.contains("快跳"), "Wave jump cue")
     await shot("warning")
     finger(1,"jump",true)
     await tick(4)

@@ -37,6 +37,27 @@ func _barrier(x: float, text: String):
     draw_rect(Rect2(x-74,488,148,45), GOLD, false, 2)
     draw_string(FONT,Vector2(x-70,519),text,HORIZONTAL_ALIGNMENT_CENTER,140,23,GOLD)
 
+func _takeoff(x: float, side: float, t: float):
+    # Paint on the stone lip below the player's soles, visible through takeoff.
+    var near: bool = absf(x - level.player.position.x) <= level.MARK_HALF
+    draw_set_transform(Vector2(x, 683), 0, Vector2(side, 1))
+    var tile := PackedVector2Array([Vector2(-48,0),Vector2(-34,-22),Vector2(34,-22),
+        Vector2(48,0),Vector2(34,22),Vector2(-34,22),Vector2(-48,0)])
+    draw_colored_polygon(tile, Color("#a63b1c") if near else Color("#133e38"))
+    draw_polyline(tile, INK, 6, true)
+    draw_polyline(tile, GOLD, 2.5, true)
+    var tint := Color("#fff3b0") if near else GOLD
+    for foot in [-1, 1]:
+        var at := Vector2(foot * 11, -foot * 3)
+        draw_set_transform(Vector2(x + at.x * side, 683 + at.y), side * 0.49)
+        draw_circle(Vector2(0, -6), 7, tint, true, -1, true)
+        draw_rect(Rect2(-5, -5, 10, 8), tint)
+        draw_circle(Vector2(0, 9), 5, tint, true, -1, true)
+    draw_set_transform(Vector2(x, 683), 0, Vector2(side, 1))
+    var tip := 33.0 + sin(t * 5) * 2
+    draw_polyline(PackedVector2Array([Vector2(tip-6, -6), Vector2(tip, 0), Vector2(tip-6, 6)]), tint, 3, true)
+    draw_set_transform(Vector2.ZERO)
+
 func _draw():
     var t: float = level.clock
     var trial = level.trial
@@ -44,8 +65,13 @@ func _draw():
         _barrier(trial.post_limit() + 60, "破桩通行")
     if level.step == level.Step.TRAIL:
         _barrier(trial.trail_limit() + 60, "集齐字印")
+        var next: int = level.saved.find(false)
+        if next >= 0:
+            var side := 1.0 if level.player.position.x <= trial.seals[next] else -1.0
+            _takeoff(trial.seals[next] - side * level.JUMP_MARK, side, t)
     if level.step == level.Step.LOOKOUT:
         _barrier(trial.lookout_x + 320, "登台读诗")
+        _takeoff(trial.lookout_x - level.CLIMB_MARK, 1.0, t)
     for i in trial.seals.size():
         if level.saved[i]:
             continue
