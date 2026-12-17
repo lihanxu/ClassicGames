@@ -55,6 +55,8 @@ func _decode(path: String) -> Dictionary:
     var value: Dictionary = parser.data
     if not value.get("muted") is bool or not value.get("routes") is Dictionary:
         return {}
+    if not value.get("music", true) is bool or not value.get("wind", true) is bool:
+        return {}
     for entry in value.routes.values():
         if not entry is Dictionary or not entry.get("run") is Dictionary or not entry.get("poems") is Array:
             return {}

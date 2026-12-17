@@ -72,6 +72,7 @@ func _ready():
     get_tree().set_meta("trial_muted", profile.data.muted)
     scroll.answered.connect(_remember)
     add_child(effects)
+    effects.mix(profile.data.get("music", true), profile.data.get("wind", true))
     player.sprite.animation_changed.connect(func():
         if player.sprite.animation == &"jump":
             effects.play("jump"))
@@ -292,9 +293,25 @@ func _show_chapter():
     menu.present("book", item[0], item[1], item[2], options)
     menu.chapter.text = "我的拳谱    %d / %d" % [reading + 1, chapters.size()]
 
+func _sound_panel():
+    var music := "配乐  开" if effects.music_on else "配乐  关"
+    var wind := "风声  开" if effects.wind_on else "风声  关"
+    var tip := "当前已静音，闯关时点喇叭恢复" if effects.muted else "闯关时点右上角喇叭可一键静音"
+    menu.present("settings", "声音设置", "竹径小调    林间风声", tip,
+        [[music, "music"], [wind, "wind"], ["返回", "pause" if started else "cancel"]])
+
 func _action(action: String):
     menu.chapter.text = trial.chapter
     match action:
+        "settings":
+            _sound_panel()
+        "music", "wind":
+            effects.mix(not effects.music_on if action == "music" else effects.music_on,
+                not effects.wind_on if action == "wind" else effects.wind_on)
+            profile.data.music = effects.music_on
+            profile.data.wind = effects.wind_on
+            _write()
+            _sound_panel()
         "book":
             _book()
         "next":
@@ -508,7 +525,7 @@ func _on_guard_hit(dealt: int):
     if guardian.hp == 0:
         step = Step.EXIT
         pulse = -1
-        effects.play("charge")
+        effects.play("bell")
         _checkpoint()
         _notify(trial.closing, 2.4)
 

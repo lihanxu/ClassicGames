@@ -12,6 +12,7 @@ var message: Label
 var detail: Label
 var buttons: Array[Button] = []
 var actions: Array
+var settings := Button.new()
 var mode := ""
 var medals := 0
 var _press := -1
@@ -55,7 +56,29 @@ func _ready() -> void:
         button.pressed.connect(_select.bind(i))
         card.add_child(button)
         buttons.append(button)
+    settings.position = Vector2(777, 34)
+    settings.size = Vector2(74, 74)
+    settings.accessibility_name = "声音设置"
+    settings.focus_mode = FOCUS_NONE
+    settings.expand_icon = true
+    settings.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    settings.icon = preload("res://assets/controls/sound.svg")
+    for state in ["normal", "pressed", "hover"]:
+        var box := StyleBoxFlat.new()
+        box.bg_color = INK.lightened(0.15) if state != "normal" else INK
+        box.set_corner_radius_all(37)
+        box.set_content_margin_all(15)
+        settings.add_theme_stylebox_override(state, box)
+    card.add_child(settings)
+    settings.pressed.connect(_settings)
     hide()
+
+func _settings():
+    if not visible or not settings.visible:
+        return
+    hide()
+    get_tree().paused = false
+    selected.emit("settings")
 
 func _label(y: int, height: int, font_size: int, color: Color) -> Label:
     var node := Label.new()
@@ -75,6 +98,7 @@ func fit(safe: Rect2) -> void:
 
 func present(state: String, title: String, text: String, extra: String, options: Array) -> void:
     mode = state
+    settings.visible = state in ["pause", "start"]
     portrait.position = Vector2(210, 199 if state == "won" else 233)
     portrait.scale = Vector2.ONE * (0.96 if state == "won" else 1.15)
     card.queue_redraw()
@@ -113,6 +137,8 @@ func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
         if event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
             _select(0)
+        elif event.keycode == KEY_S and settings.visible:
+            _settings()
         elif event.keycode == KEY_ESCAPE and mode == "pause":
             _select(0)
         elif event.keycode == KEY_2:
@@ -123,13 +149,18 @@ func _input(event: InputEvent) -> void:
     elif event is InputEventScreenTouch:
         get_viewport().set_input_as_handled()
         if event.pressed and _finger < 0:
+            if settings.visible and settings.get_global_rect().has_point(event.position):
+                _press = -2
+                _finger = event.index
             for i in actions.size():
                 if buttons[i].get_global_rect().has_point(event.position):
                     _press = i
                     _finger = event.index
         elif not event.pressed and event.index == _finger:
             _finger = -1
-            if not event.canceled and _press >= 0 and buttons[_press].get_global_rect().has_point(event.position):
+            if not event.canceled and _press == -2 and settings.get_global_rect().has_point(event.position):
+                _settings()
+            elif not event.canceled and _press >= 0 and buttons[_press].get_global_rect().has_point(event.position):
                 _select(_press)
 
 func _exit_tree() -> void:

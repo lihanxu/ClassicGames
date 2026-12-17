@@ -112,7 +112,26 @@ func _draw():
     draw_rect(Rect2(goal-70,391,140,53),INK)
     draw_string(FONT,Vector2(goal-68,429),trial.gate_name,HORIZONTAL_ALIGNMENT_CENTER,136,34,GOLD)
     if level.guardian.hp == 0:
+        _gate_bell(Vector2(goal, 444), t)
         for i in 22:
             var point := Vector2(goal+sin(i*2.5)*83,660-fposmod(i*34+t*70,210))
             draw_circle(point,3+sin(t*4+i),GOLD)
     _sparkles()
+
+
+func _gate_bell(pivot: Vector2, t: float):
+    var swing := sin(t * 4.0) * 0.23
+    draw_set_transform(pivot, swing)
+    draw_line(Vector2.ZERO, Vector2(0, 15), RED, 5)
+    draw_line(Vector2(0, 35), Vector2(0, 72), INK, 3)
+    draw_circle(Vector2(0, 44), 6, GOLD)
+    draw_rect(Rect2(-6, 59, 12, 28), RED)
+    draw_rect(Rect2(-6, 59, 12, 28), GOLD, false, 2)
+    draw_circle(Vector2(0, 29), 17, INK)
+    draw_circle(Vector2(0, 29), 14, Color("#de9633"))
+    draw_rect(Rect2(-19, 32, 38, 9), INK)
+    draw_rect(Rect2(-16, 34, 32, 4), GOLD)
+    for side in [-1, 1]:
+        var a := PI if side < 0 else 0.0
+        draw_arc(Vector2(0, 28), 24 + 9 * absf(sin(t * 4)), a - 0.5, a + 0.5, 12, GOLD, 3, true)
+    draw_set_transform(Vector2.ZERO)

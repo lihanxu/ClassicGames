@@ -85,6 +85,16 @@ func run() -> void:
     player = game.player
     await tick(4)
     check(game.menu.mode == "start" and paused,"Start menu")
+    check(is_equal_approx(game.effects.score.stream.get_length(), 24.0) and game.effects.score.stream.loop_end == 529200, "Complete music loop")
+    check(is_equal_approx(game.effects.breeze.stream.get_length(), 11.0) and game.effects.breeze.stream.loop_end == 242550, "Complete wind loop")
+    await option(game.menu.settings)
+    check(game.menu.mode == "settings", "Open sound settings")
+    await option(game.menu.buttons[0])
+    check(not game.effects.music_on and game.effects.wind_on, "Independent music")
+    await option(game.menu.buttons[1])
+    check(not game.effects.wind_on and not game.effects.score.playing, "Independent wind")
+    await option(game.menu.buttons[2])
+    check(game.menu.mode == "start", "Back to start")
     await option(game.menu.buttons[0])
     await tick(10)
     check(not paused and game.started,"Start")
@@ -136,6 +146,7 @@ func run() -> void:
     game = current_scene
     player = game.player
     skill_key = game.ui.get_node("skill")
+    check(not game.effects.music_on and not game.effects.wind_on, "Sound preferences persisted")
     check(game.menu.buttons[0].text == "继续闯关" and game.effects.muted, "Saved game and sound setting")
     await option(game.menu.buttons[2])
     check(game.menu.mode == "restart", "Restart confirmation")

@@ -273,6 +273,11 @@ func trial():
     await button_tap(scene.pause_button)
     check(get_tree().paused and scene.menu.mode == "pause", "Paused")
     if scene.menu.mode == "pause":
+        await button_tap(scene.menu.settings)
+        await button_tap(scene.menu.buttons[0])
+        check(scene.menu.mode == "settings" and not scene.effects.music_on and scene.effects.wind_on, "Music toggle")
+        await shot("sound_panel")
+        await button_tap(scene.menu.buttons[2])
         await button_tap(scene.menu.buttons[0])
     check(not get_tree().paused, "Resumed")
     await approach()
@@ -319,6 +324,7 @@ func trial():
     player = scene.player
     post = scene.training_dummy
     skill_key = scene.ui.get_node("skill")
+    check(not scene.effects.music_on and scene.effects.wind_on, "Sound persisted")
     check(scene.menu.buttons[0].text == "继续闯关", "Continue offered")
     await shot("continue_game")
     await button_tap(scene.menu.buttons[0])

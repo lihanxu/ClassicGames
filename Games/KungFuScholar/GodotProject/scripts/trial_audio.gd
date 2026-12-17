@@ -7,11 +7,17 @@ var clips := {}
 var channels: Array[AudioStreamPlayer] = []
 var cursor := 0
 var quiet := false
+var score: AudioStreamPlayer
+var breeze: AudioStreamPlayer
+var music_on := true
+var wind_on := true
 
 func _ready() -> void:
     process_mode = PROCESS_MODE_ALWAYS
     quiet = DisplayServer.get_name() == "headless" or has_node("/root/KFSAuto")
     muted = get_tree().get_meta("trial_muted", false)
+    score = _bed(preload("res://assets/audio/hill_path.wav"), -17)
+    breeze = _bed(preload("res://assets/audio/breeze.wav"), -23)
     for i in 5:
         var voice := AudioStreamPlayer.new()
         voice.volume_db = -10
@@ -24,7 +30,27 @@ func _ready() -> void:
     clips.charge = _make([523,659,784], 0.16)
     clips.warning = _make([330,330], 0.19, -45)
     clips.wave = _make([128], 0.38, -80)
+    clips.bell = _make([1175, 1568], 0.46)
     clips.clear = _make([392,523,659,784,1047], 0.19)
+
+func _bed(track: AudioStreamWAV, gain: float) -> AudioStreamPlayer:
+    var voice := AudioStreamPlayer.new()
+    track.loop_mode = AudioStreamWAV.LOOP_FORWARD
+    track.loop_end = roundi(track.get_length() * track.mix_rate)
+    voice.volume_db = gain
+    voice.stream = track
+    add_child(voice)
+    return voice
+
+func mix(music: bool, wind: bool):
+    music_on = music
+    wind_on = wind
+    for voice in [score, breeze]:
+        var enabled: bool = music_on if voice == score else wind_on
+        if quiet or muted or not enabled:
+            voice.stop()
+        elif not voice.playing:
+            voice.play()
 
 func _make(notes: Array, duration: float, slide := 0.0) -> AudioStreamWAV:
     var sound := AudioStreamWAV.new()
@@ -54,6 +80,7 @@ func play(cue: String) -> void:
 func toggle() -> void:
     muted = not muted
     get_tree().set_meta("trial_muted", muted)
+    mix(music_on, wind_on)
     for voice in channels:
         voice.stop()
     play("seal")
