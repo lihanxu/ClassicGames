@@ -1,0 +1,36 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/trial_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bamboo"
+chapter = "第一关    竹影三试"
+opening = "小砚要去渡口送信。先过师父的三试！"
+closing = "师父让开山门。远处传来一声船铃。"
+gate_name = "竹影关"
+victory = "竹影通关"
+first_poem = "登鹳雀楼"
+letter = PackedStringArray("墨雨打湿了信，只剩半句诗。", "欲穷千里目……渡口在哪儿？")
+farewell = PackedStringArray("小砚，带着拳谱去渡口吧。", "叮铃！对岸的阿禾正摇铃等你。")
+length = 12240
+post_x = 940.0
+trail_start = 1210.0
+seal_text = "风竹月"
+seals = PackedFloat32Array(1680, 2370, 3060)
+lookout_x = 4230.0
+lookout_lines = PackedStringArray("小砚，站在山脚，能看见渡口吗？", "看见了！风一过，竹影弯下去又弹回来。", "踩亮日山河海，借竹影的回弹破盾。")
+verse_x = 5540.0
+crane_x = 7100.0
+rain_x = 8250.0
+badger_x = 9480.0
+puppet_x = 10360.0
+high_guard = true
+guard_start = 10950.0
+boss_x = 11410.0
+finish = 11910.0
+wheel_travel = 54
+wheel_scales = PackedFloat32Array(0, 0.5, 1)
+first_wave_delay = 1.3
+guard_hp = 90
+wave_interval = 2.35

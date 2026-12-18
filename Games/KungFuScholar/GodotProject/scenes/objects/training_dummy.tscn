@@ -1,0 +1,80 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/training_dummy.gd" id="1_dummy"]
+[ext_resource type="Texture2D" path="res://assets/objects/training_dummy.png" id="2_post"]
+[ext_resource type="Script" path="res://scripts/hit_effect.gd" id="3_impact"]
+
+[sub_resource type="RectangleShape2D" id="PostBody"]
+size = Vector2(68, 120)
+
+[sub_resource type="StyleBoxFlat" id="NamePlate"]
+bg_color = Color(0.044, 0.154, 0.147, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.97, 0.84, 0.54, 1)
+corner_radius_top_left = 9
+corner_radius_top_right = 9
+corner_radius_bottom_right = 9
+corner_radius_bottom_left = 9
+
+[node name="TrainingDummy" type="StaticBody2D"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("1_dummy")
+
+[node name="Body" type="CollisionShape2D" parent="."]
+position = Vector2(0, -60)
+shape = SubResource("PostBody")
+
+[node name="Post" type="Sprite2D" parent="."]
+texture_filter = 4
+texture = ExtResource("2_post")
+scale = Vector2(0.265, 0.24)
+offset = Vector2(0, -250)
+
+[node name="Plate" type="Panel" parent="."]
+offset_left = -62.0
+offset_top = -205.0
+offset_right = 62.0
+offset_bottom = -157.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("NamePlate")
+
+[node name="Caption" type="Label" parent="Plate"]
+offset_right = 124.0
+offset_bottom = 32.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.95, 0.78, 1)
+theme_override_font_sizes/font_size = 21
+text = "练功木桩"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Durability" type="ProgressBar" parent="Plate"]
+offset_left = 12.0
+offset_top = 32.0
+offset_right = 112.0
+offset_bottom = 38.0
+mouse_filter = 2
+show_percentage = false
+
+[node name="Impact" type="Node2D" parent="."]
+z_index = 2
+visible = false
+script = ExtResource("3_impact")
+
+[node name="Damage" type="Label" parent="."]
+z_index = 3
+visible = false
+offset_right = 80.0
+offset_bottom = 52.0
+pivot_offset = Vector2(40, 26)
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.94, 0.51, 1)
+theme_override_colors/font_outline_color = Color(0.32, 0.09, 0.025, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 38
+horizontal_alignment = 1
+vertical_alignment = 1

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/trial_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ferry_demo"
+chapter = "原型    听雨渡"
+opening = "小砚，听听雨声里藏着哪句诗？"
+closing = "雨歇了。阿禾把渡船靠向岸边。"
+gate_name = "听雨渡"
+victory = "听雨通关"
+first_poem = "春晓"
+length = 4210
+post_x = 1020.0
+trail_start = 1300.0
+seal_text = "雨声"
+seals = PackedFloat32Array(1710, 2190)
+guard_start = 2730.0
+boss_x = 3220.0
+finish = 3790.0
+wheel_travel = 24
+guard_hp = 50
+wave_interval = 3.2

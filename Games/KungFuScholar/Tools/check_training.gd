@@ -1,0 +1,111 @@
+# Run from the same project as check_player.gd with --fixed-fps 60.
+extends "check_player.gd"
+
+func jab() -> void:
+    key(KEY_J, true)
+    await tick(2)
+    key(KEY_J, false)
+    await tick(31)
+
+func run() -> void:
+    change_scene_to_file("res://scenes/main/main.tscn")
+    await scene_changed
+    player = current_scene.get_node("Player")
+    sprite = player.get_node("AnimatedSprite2D")
+    var dummy = current_scene.get_node("TrainingDummy")
+    var counter: Label = current_scene.get_node("HUD/Controls/Combo")
+    var post: Sprite2D = dummy.get_node("Post")
+    var plate: Label = dummy.get_node("Plate/Caption")
+    await tick(5)
+    var bounds := post.get_transform() * post.get_rect()
+    print("Post bounds: ", bounds)
+    check(absf(bounds.size.y - 123) < 2 and absf(bounds.end.y) < 3, "Post sprite and collider agree")
+    for text in ["练功木桩", "练习完成", "连击", "-10", "12345"]:
+        var font := plate.get_theme_font("font")
+        for ch in text:
+            check(font.has_char(ch.unicode_at(0)), "Missing training glyph " + ch)
+    await jab()
+    check(dummy.durability == 50 and not counter.visible, "Out of reach")
+    key(KEY_D, true)
+    await tick(45)
+    key(KEY_D, false)
+    check(player.is_on_wall() and absf(dummy.position.x - player.position.x - 67) < 0.5, "Reach the dummy")
+    key(KEY_A, true)
+    await tick(2)
+    key(KEY_A, false)
+    await jab()
+    check(dummy.durability == 50 and not counter.visible, "Attacking away")
+    key(KEY_D, true)
+    await tick(5)
+    key(KEY_D, false)
+    key(KEY_J, true)
+    await tick(7)
+    check(dummy.durability == 50, "Wind-up cannot hit")
+    await tick(7)
+    check(dummy.durability == 40 and dummy.combo == 1, "Active frames hit")
+    check(dummy.get_node("Impact").visible and dummy.get_node("Damage").text == "-10", "Impact and damage")
+    check(counter.visible and counter.text == "1 连击", "First hit HUD")
+    await tick(51)
+    key(KEY_J, false)
+    check(dummy.durability == 40, "Holding cannot hit repeatedly")
+    check(not dummy.get_node("Damage").visible and not dummy.get_node("Impact").visible, "Effect cleanup")
+    await tick(28)
+    check(dummy.combo == 0 and not counter.visible and dummy.durability == 40, "Combo timeout")
+    key(KEY_SPACE, true)
+    key(KEY_D, true)
+    await tick(5)
+    key(KEY_SPACE, false)
+    await tick(23)
+    check(not plate.is_visible_in_tree(), "Hide plate while clearing post")
+    await tick(17)
+    key(KEY_D, false)
+    await tick(26)
+    print("Crossed post at ", player.position)
+    check(player.position.x > dummy.position.x and player.position.y > 659, "Jump over the dummy")
+    check(plate.is_visible_in_tree(), "Restore plate after landing")
+    key(KEY_A, true)
+    await tick(15)
+    key(KEY_A, false)
+    touch(0, "attack", true)
+    await tick(3)
+    touch(0, "attack", false)
+    await tick(30)
+    check(sprite.flip_h and dummy.durability == 30 and dummy.combo == 1, "Touch from right")
+    for i in 3:
+        await jab()
+    check(dummy.durability == 0 and dummy.combo == 4 and plate.text == "练习完成", "Round complete")
+    await jab()
+    check(dummy.durability == 0 and dummy.combo == 4, "Ignore strikes while resetting")
+    await tick(50)
+    check(dummy.durability == 50 and dummy.combo == 0 and plate.text == "练功木桩", "Round reset")
+    # Two distinct taps, the second during recovery. The second punch must start at frame zero.
+    for i in 2:
+        key(KEY_J, true)
+        await tick(2)
+        key(KEY_J, false)
+        await tick(22)
+    check(dummy.durability == 30 and dummy.combo == 2, "Buffered follow-up")
+    await tick(16)
+    # Suppress the rendered sprite clock during the final chain.
+    sprite.set_process_internal(false)
+    for i in 3:
+        await jab()
+    check(dummy.durability == 0 and counter.text == "5 连击", "Five-hit streak")
+    await tick(100)
+    player.reset_fight()
+    var landed: Array[int] = []
+    var hp: int = dummy.durability
+    for frame in 72:
+        if frame in [0, 14, 28]:
+            touch(1, "attack", true)
+        if frame in [2, 16, 30]:
+            touch(1, "attack", false)
+        await tick(1)
+        if dummy.durability != hp:
+            landed.append(frame)
+            hp = dummy.durability
+    print("Rapid taps @0,14,28 hit frames: ", landed)
+    check(landed.size() == 3 and landed[0] <= 8 and landed[2] <= 42, "Three fast taps each land once")
+    check(player.chain == 3, "Rapid combo stages")
+    print("Training checks: ", "FAILED" if failed else "PASS")
+    quit(1 if failed else 0)

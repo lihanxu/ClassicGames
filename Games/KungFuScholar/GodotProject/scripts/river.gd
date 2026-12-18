@@ -1,0 +1,715 @@
+extends "res://scripts/main.gd"
+
+const Map := preload("res://scripts/river_map.gd")
+const Paint := preload("res://scripts/river_paint.gd")
+const Fight := preload("res://scripts/river_fight.gd")
+const RUN := 394.0
+const FALL := 1510.0
+const MAX_HP := 5
+const GOLD := Color("#ffe291")
+const JADE := Color("#6ff6ea")
+var menu := preload("res://scripts/trial_menu.gd").new()
+var effects := preload("res://scripts/trial_audio.gd").new()
+var profile := preload("res://scripts/trial_progress.gd").new()
+var fight := Fight.new()
+var art := Paint.new()
+var camera: Camera2D
+var hint: Label
+var meter: Label
+var pause_button: Button
+var zone := 0
+var area: Dictionary
+var land: Array = []
+var flag := 0
+var arts := 0
+var paper := 0
+var dew := 0
+var taken: Array = []
+var falls := 0
+var hits := 0
+var chain := 0
+var best_chain := 0
+var elapsed := 0.0
+var clock := 0.0
+var wall := -130.0
+var wave_started := false
+var spawn := Vector2.ZERO
+var span := 1280.0
+var facing := 1
+var jump_left := 0.0
+var grace := 0.0
+var air_step := false
+var dash_ready := true
+var dash := 0.0
+var fist := 0.0
+var cooldown := 0.0
+var punch_buffer := 0.0
+var swing := 0
+var strong := false
+var shield := 0.0
+var stun := 0.0
+var knock := 0.0
+var slow := 0.0
+var shake := 0.0
+var message := ""
+var message_left := 0.0
+var finished := false
+var sparks: Array = []
+var trail: Array = []
+var spent: Dictionary = {}
+var last_safe := Rect2i()
+var land_index := -1
+var bookmark: Dictionary = {}
+var blink := 0.0
+var saved_by_cloud := false
+var wave_grace := 0.0
+
+func _ready():
+    $BambooCourt.hide()
+    $Terrain.process_mode = PROCESS_MODE_DISABLED
+    for shape in $Terrain.get_children():
+        shape.disabled = true
+    training_dummy.hide()
+    training_dummy.get_node("Body").disabled = true
+    training_dummy.set_physics_process(false)
+    shadow.hide()
+    camera = $Player/Camera2D
+    camera.position_smoothing_enabled = false
+    camera.top_level = true
+    player.set_physics_process(false)
+    player.z_index = 3
+    player.health = MAX_HP
+    court_width = 5000
+    _create_touch_hud()
+    ui.get_node("CourtTitle").text = "芦岸"
+    charge_label.hide()
+    $HUD.add_child(scroll)
+    $HUD.add_child(menu)
+    menu.selected.connect(_action)
+    scroll.closed.connect(_answer)
+    profile.open(get_tree())
+    get_tree().set_meta("trial_muted", profile.data.muted)
+    add_child(effects)
+    effects.mix(profile.data.get("music", true),profile.data.get("wind", true))
+    hint = _label(ui, "", Rect2(-267,26,534,54),25)
+    hint.set_anchors_preset(Control.PRESET_CENTER_TOP,true)
+    hint.add_theme_stylebox_override("normal",_style(Color("#103338df"),21))
+    meter = _label(ui,"",Rect2(28,86,277,48),23)
+    meter.add_theme_stylebox_override("normal",_style(Color("#123836de"),17))
+    pause_button = Button.new()
+    pause_button.position = Vector2(-130,24)
+    pause_button.size = Vector2(102,65)
+    pause_button.focus_mode = Control.FOCUS_NONE
+    pause_button.icon = preload("res://assets/controls/pause.svg")
+    pause_button.expand_icon = true
+    pause_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    pause_button.accessibility_name = "暂停"
+    for state in ["normal","hover","pressed"]:
+        var style := _style(Color("#123836bd"),30)
+        style.set_content_margin_all(12)
+        pause_button.add_theme_stylebox_override(state,style)
+    ui.add_child(pause_button)
+    pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT,true)
+    pause_button.pressed.connect(_action.bind("pause"))
+    art.level = self
+    add_child(art)
+    fight.g = self
+    get_viewport().size_changed.connect(_layout)
+    _layout()
+    var save: Dictionary = profile.data.get("river",{})
+    if save.has("zone"):
+        arts = int(save.arts)
+        paper = int(save.paper)
+        hits = int(save.hits)
+        falls = int(save.falls)
+        best_chain = int(save.chain)
+        dew = int(save.dew)
+        player.health = int(save.hearts)
+        elapsed = save.elapsed
+        taken = save.taken.duplicate()
+        enter(int(save.zone),int(save.flag))
+    else:
+        enter(Map.BANK)
+
+func _layout():
+    var view := get_viewport_rect().size
+    if OS.has_feature("mobile"):
+        last_safe = DisplayServer.get_display_safe_area()
+    var safe := safe_rect(view,DisplayServer.window_get_size(),last_safe)
+    ui.position = safe.position
+    ui.size = safe.size
+    menu.fit(safe)
+    scroll.fit(safe)
+    camera.zoom = Vector2.ONE * minf(view.y / 820.0,view.x / 1350.0)
+    span = view.x/camera.zoom.x
+
+func _process(_delta):
+    if OS.has_feature("mobile") and last_safe != DisplayServer.get_display_safe_area():
+        _layout()
+
+func _notification(what: int):
+    if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST] and is_node_ready() and not finished:
+        if scroll.visible:
+            scroll.interrupt()
+        if not menu.visible:
+            _action("pause")
+
+func page_count() -> int:
+    return (paper & 1) + ((paper >> 1) & 1) + ((paper >> 2) & 1)
+
+func _save():
+    var stats: Dictionary = profile.data.get("river",{"best":0,"medals":0})
+    if not bookmark.is_empty():
+        # A poem pocket is optional. Resume from the main route on cold start.
+        stats.elapsed = elapsed
+        stats.hits = hits
+        stats.falls = falls
+    elif finished:
+        var previous := float(stats.best)
+        stats = {"best":elapsed if previous == 0 else minf(elapsed,previous),"medals":maxi(menu.medals,int(stats.medals))}
+    else:
+        stats.merge({"zone":zone,"flag":flag,"arts":arts,"paper":paper,"pages":page_count(),
+            "hits":hits,"falls":falls,"elapsed":elapsed,"taken":taken,"chain":best_chain,
+            "hearts":maxi(1,player.health),"dew":dew},true)
+    profile.data.river = stats
+    if not profile.save():
+        say("存档未写入，请检查可用空间",4)
+
+func _action(a: String):
+    match a:
+        "pause":
+            if menu.visible or scroll.visible or finished:
+                return
+            _save()
+            ui.hide()
+            menu.chapter.text = "一苇渡江    " + Map.NAMES[zone]
+            var abilities := "踏云%s    回澜%s    诗笺 %d/3" % ["已得" if arts&1 else "未得","已得" if arts&2 else "未得",page_count()]
+            menu.present("pause","歇脚",abilities,profile.warning if profile.warning else _goal(),
+                [["继续","resume"],["离开诗境" if bookmark else ("回渡口" if zone in [Map.SKY,Map.CAVE] else "重试本段"),"back"],["返回首页","home"]])
+        "back":
+            if bookmark:
+                _leave_poem(false)
+            elif zone in [Map.SKY,Map.CAVE]:
+                enter(Map.FORK)
+            else:
+                falls += 1
+                player.health = MAX_HP
+                enter(zone,flag)
+            ui.show()
+        "resume":
+            ui.show()
+        "restart":
+            menu.present("restart","重走水路","从芦岸重新开始？","本局进度会重置，最佳成绩保留", [["取消","pause"],["重新开始","new"]])
+        "new":
+            profile.data.river = {"best":profile.data.river.best,"medals":profile.data.river.medals}
+            profile.save()
+            get_tree().reload_current_scene.call_deferred()
+        "home":
+            get_tree().change_scene_to_file.call_deferred("res://scenes/main/adventure.tscn")
+        "settings","music","wind":
+            effects.mix(not effects.music_on if a=="music" else effects.music_on,not effects.wind_on if a=="wind" else effects.wind_on)
+            profile.data.music = effects.music_on
+            profile.data.wind = effects.wind_on
+            _save()
+            menu.present("settings","行囊","点卷轴蓄力，空中点拳飞渡","八滴露水回一格体力",
+                [["声音设置","sound"],["重新开始","restart"],["返回","pause"]])
+        "sound","mute":
+            if a=="mute":
+                effects.toggle()
+                profile.data.muted = effects.muted
+                _save()
+            menu.present("settings","声音","竹径小调    江上清风","设置在本机保留",
+                [["开启声音" if effects.muted else "静音","mute"],["返回","pause"]])
+
+func _answer(solved: bool):
+    if solved:
+        player.charged = true
+        ui.set_charged(true)
+        effects.play("charge")
+        say("竹影拳蓄满    下次出拳破甲",1.3)
+    ui.show()
+
+func say(text: String, seconds:=1.5):
+    message = text
+    message_left = seconds
+
+func enter(next: int, checkpoint:=0):
+    for platform in land:
+        platform.body.queue_free()
+        platform.shape.set_deferred("disabled",true)
+    land.clear()
+    zone = next
+    area = Map.room(zone)
+    flag = checkpoint
+    var point: Array = area.spawn if flag == 0 else area.flags[flag-1]
+    spawn = Vector2(point[0],point[1])
+    for row in area.land:
+        var body := StaticBody2D.new()
+        var shape := CollisionShape2D.new()
+        var tile := RectangleShape2D.new()
+        tile.size = Vector2(row[1]-row[0],24)
+        shape.shape = tile
+        shape.one_way_collision = true
+        body.add_child(shape)
+        body.position = Vector2((row[0]+row[1])*0.5,row[2]+12)
+        add_child(body)
+        land.append({"body":body,"shape":shape,"x":row[0],"end":row[1],"y":float(row[2]),"base":row[2],
+            "type":row[3] if row.size()>3 else "rock","timer":-1.0})
+    clock = 0
+    saved_by_cloud = false
+    wave_grace = 1.5 if paper&4 else 0.0
+    wall = -130
+    wave_started = false
+    spent.clear()
+    fight.setup(area.get("enemies",[]))
+    _stand()
+    ui.get_node("CourtTitle").text = Map.NAMES[zone]
+    message_left = 0
+    scroll.start_with(["春晓","登鹳雀楼","登鹳雀楼","静夜思","江雪","鹿柴","春晓","","登鹳雀楼","鹿柴","江雪"][zone])
+    _save()
+    _hud()
+
+func _stand():
+    player.position = spawn
+    player.velocity = Vector2.ZERO
+    player.reset_fight()
+    player.charged = false
+    ui.set_charged(false)
+    facing = 1
+    player.sprite.flip_h = false
+    jump_left = 0
+    grace = 0
+    punch_buffer = 0
+    dash = 0
+    fist = 0
+    cooldown = 0
+    stun = 0
+    slow = 0
+    shake = 0
+    chain = 0
+    land_index = -1
+    blink = 0
+    shield = 1.0
+    air_step = bool(arts & Map.CLOUD)
+    dash_ready = true
+    trail.clear()
+    sparks.clear()
+    camera.position = Vector2(_focus(),410)
+    art.queue_redraw()
+
+func _focus() -> float:
+    if zone==Map.FORK:
+        return clampf(player.position.x, minf(area.width*0.5,span*0.41), maxf(area.width*0.5,area.width-span*0.41))
+    var edge := minf(area.width/2.0,span*0.342)
+    return clampf(player.position.x + facing*65,edge,area.width-edge)
+
+func burst(pos: Vector2, color: Color, amount:=8):
+    for i in amount:
+        var v := Vector2.from_angle(i * TAU/amount)*randf_range(85,270)
+        sparks.append({"pos":pos,"v":v,"life":randf_range(0.19,0.42),"color":color})
+
+func impact(pos: Vector2, big:=false):
+    shake = 8.0 if big else 4.0
+    slow = 0.055 if big else 0.032
+    burst(pos,GOLD,14 if big else 8)
+    effects.play("hit")
+
+func hurt(direction: int):
+    if shield > 0 or dash > 0:
+        return
+    hits += 1
+    player.health -= 1
+    shield = 1.35
+    blink = 1.35
+    chain = 0
+    stun = 0.16
+    knock = direction * 300.0
+    player.velocity.y = -235
+    shake = 10
+    fist = 0
+    effects.play("hurt")
+    burst(player.position+Vector2.UP*60,Color("#ff7a53"))
+    if player.health <= 0:
+        _retry()
+
+func _retry():
+    falls += 1
+    player.health = MAX_HP
+    enter(zone,flag)
+    say("渡灯重燃    再来一次",1)
+
+func _fall():
+    if paper&1 and not bookmark and zone!=Map.FLOOD and not saved_by_cloud:
+        saved_by_cloud = true
+        _stand()
+        say("彩云护送    此段免一次落水",1.3)
+        return
+    if zone == Map.FLOOD:
+        _retry()
+        say("连跳后出拳    甩开墨潮")
+        return
+    player.health -= 1
+    hits += 1
+    effects.play("hurt")
+    if player.health <= 0:
+        _retry()
+    else:
+        falls += 1
+        _stand()
+        say("落地能再飞拳    瞄准岸边",1.2)
+
+func _win():
+    finished = true
+    effects.play("clear")
+    ui.hide()
+    menu.medals = 1 + int(paper==7) + int(hits==0 and falls==0)
+    _save()
+    menu.chapter.text = "一苇渡江    信已送达"
+    menu.present("won","轻舟已过","%d 分 %02d 秒    诗笺 %d/3" % [int(elapsed/60),int(elapsed)%60,page_count()],
+        "受伤 %d    重试 %d    最长接力 %d" % [hits,falls,best_chain], [["再渡一次","new"],["返回首页","home"]])
+
+func _tiles(dt: float):
+    for p in land:
+        if p.type == "lift":
+            var y: float = p.base + 67*sin(clock*2)
+            if player.is_on_floor() and land_index >= 0 and land[land_index].body == p.body:
+                player.position.y += y-p.y
+            p.y = y
+            p.body.position.y = y+12
+        if p.type == "crack" and p.timer >= 0:
+            p.timer += dt
+            if p.timer >= 2.3:
+                p.timer = -1
+                p.shape.disabled = false
+            elif p.timer >= 0.68 and not p.shape.disabled:
+                p.shape.disabled = true
+                burst(Vector2(p.body.position.x,p.y),GOLD)
+
+func spring(speed: float):
+    player.velocity.y = -speed
+    dash = 0
+    grace = 0
+    jump_left = 0
+    air_step = bool(arts&1)
+    dash_ready = true
+    chain += 1
+    best_chain = maxi(chain,best_chain)
+    burst(player.position,JADE,12)
+    effects.play("jump")
+
+func _movement(dt: float):
+    var ground: bool = player.is_on_floor() and player.velocity.y >= 0
+    if ground:
+        grace = 0.10
+        air_step = bool(arts & 1)
+        dash_ready = true
+    else:
+        grace = maxf(0,grace-dt)
+    jump_left = maxf(0,jump_left-dt)
+    if Input.is_action_just_pressed("jump"):
+        jump_left = 0.135
+    punch_buffer = maxf(0,punch_buffer-dt)
+    if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("skill"):
+        punch_buffer = 0.15
+    stun = maxf(0,stun-dt)
+    cooldown = maxf(0,cooldown-dt)
+    fist = maxf(0,fist-dt)
+    dash = maxf(0,dash-dt)
+    var axis := Input.get_axis("move_left","move_right")
+    if axis != 0 and dash == 0 and stun == 0:
+        facing = int(signf(axis))
+    if jump_left > 0 and (ground or grace>0 or air_step) and stun == 0 and dash == 0:
+        var second := not ground and grace <= 0
+        if second:
+            air_step = false
+        player.velocity.y = -722 if second else -752
+        ground = false
+        grace = 0
+        jump_left = 0
+        burst(player.position,JADE if second else GOLD)
+        effects.play("jump")
+    if stun <= 0 and punch_buffer>0 and dash<=0 and (cooldown<=0 or (not ground and dash_ready)):
+        strong = player.charged
+        if strong:
+            player.charged = false
+            ui.set_charged(false)
+        punch_buffer = 0
+        cooldown = 0.285
+        fist = 0.208
+        swing += 1
+        if not ground and dash_ready:
+            dash_ready = false
+            dash = 0.184
+            grace = 0
+            effects.play("wave")
+        elif strong or (arts&Map.WAVE and ground):
+            fight.send(player.position-Vector2(0,61),facing,strong)
+            effects.play("wave")
+    if dash>0:
+        player.velocity = Vector2(1240*facing,0)
+        trail.append([player.position,facing,0.18])
+    else:
+        player.velocity.x = knock * stun/0.16 if stun>0 else RUN * axis
+        player.velocity.y = minf(1090,player.velocity.y+FALL*dt)
+    player.move_and_slide()
+    player.position.x = clampf(player.position.x,62,area.width-55)
+    player.position.y = maxf(135,player.position.y)
+    land_index = -1
+    if player.is_on_floor():
+        if not ground:
+            burst(player.position,Color("#d6fff3"),4)
+            chain = 0
+        for i in land.size():
+            var p: Dictionary = land[i]
+            if absf(player.position.y-p.y)>3 or player.position.x<p.x-34 or player.position.x>p.end+34:
+                continue
+            land_index = i
+            if p.type=="crack" and p.timer<0:
+                p.timer = 0.0
+            if p.type=="drum":
+                spring(965)
+            break
+    player.sprite.flip_h = facing < 0
+    player.sprite.modulate = Color("#ffbc99",0.55) if blink>0 and int(blink*12)%2 else Color.WHITE
+    player.sprite.rotation = 0.24*facing if dash>0 else (-0.2*facing if stun>0 else 0.0)
+    if fist>0:
+        player.sprite.play(&"attack")
+        player.sprite.pause()
+        player.sprite.frame = clampi(1+int((0.208-fist)*20),1,4)
+    else:
+        player.sprite.play((&"jump" if player.velocity.y<0 else &"fall") if not player.is_on_floor() else (&"run" if axis else &"idle"))
+
+func near(row: Array, r: float) -> bool:
+    return (player.position-Vector2(0,62)).distance_to(Vector2(row[0],row[1])) < r
+
+func _gather():
+    for row in area.get("orbs",[]):
+        if spent.get(row[0],0)>clock or not near(row,105):
+            continue
+        spent[row[0]] = clock+0.8
+        if zone==Map.SAIL:
+            dash = 0
+            player.velocity.y = -165
+            air_step = true
+        dash_ready = true
+        cooldown = 0
+        if zone!=Map.SAIL:
+            player.velocity.y = minf(player.velocity.y,-350)
+        chain += 1
+        best_chain = maxi(chain,best_chain)
+        effects.play("charge")
+        burst(Vector2(row[0],row[1]),JADE,16)
+        say("借风！可再次飞拳",0.75)
+    for d in area.get("dew",[]):
+        var key := "%d-%d" % [zone,d[0]]
+        if key in taken or not near(d,78):
+            continue
+        taken.append(key)
+        dew = (dew+1)%8
+        effects.play("seal")
+        burst(Vector2(d[0],d[1]),GOLD,5)
+        if dew==0:
+            player.health = mini(player.health+1,MAX_HP)
+            shield = maxf(shield,2.0)
+            say("露水成珠    回一心，护身两秒",1.1)
+    var flags: Array = area.get("flags",[])
+    if flag<flags.size() and near(flags[flag],109) and player.is_on_floor():
+        spawn = Vector2(flags[flag][0],flags[flag][1])
+        flag += 1
+        effects.play("bell")
+        say("渡灯已点亮",0.9)
+        _save()
+
+func _poem_at_feet() -> int:
+    for row in area.get("pages",[]):
+        if not (paper & (1<<int(row[2]))) and near(row,96) and player.is_on_floor():
+            return row[2]
+    return -1
+
+func _visit_poem(index: int):
+    _save()
+    bookmark = {"zone":zone,"flag":flag,"pos":player.position,"health":player.health,
+        "enemies":fight.enemies.duplicate(true),"cloud":saved_by_cloud,"slot":index}
+    player.health = MAX_HP
+    enter(Map.CLOUDS+index)
+
+func _leave_poem(won: bool):
+    var back := bookmark
+    bookmark = {}
+    if won:
+        paper |= 1<<int(back.slot)
+    player.health = MAX_HP if won else back.health
+    enter(back.zone,back.flag)
+    saved_by_cloud = back.cloud
+    fight.enemies = back.enemies
+    player.position = back.pos
+    camera.position = Vector2(_focus(),410-clampf(347-player.position.y,0,172))
+    if won:
+        burst(player.position,GOLD,20)
+        say(["彩云护身    每段免一次落水","回声入拳    反弹威力增强","轻舟破浪    墨潮慢来一息"][back.slot],2.5)
+    else:
+        say("已回主路    仍可再试")
+
+func locked(to: int) -> bool:
+    if zone == Map.FORK:
+        return (to==Map.SKY and (arts&1)!=0) or (to==Map.CAVE and (arts&2)!=0) or (to==Map.RIDGE and arts!=3)
+    return fight.guarded()
+
+func _doors():
+    for gate in area.exits:
+        if absf(player.position.x-gate[0])>67 or absf(player.position.y-gate[1])>10 or not player.is_on_floor():
+            continue
+        if locked(gate[2]):
+            continue
+        effects.play("bell")
+        if bookmark:
+            _leave_poem(true)
+            return
+        var leaving := zone
+        if leaving==Map.SKY:
+            arts |= Map.CLOUD
+        if leaving==Map.CAVE:
+            arts |= Map.WAVE
+        player.health = MAX_HP
+        if gate[2]==Map.BOAT:
+            _win()
+            return
+        enter(gate[2])
+        if leaving==Map.SKY:
+            say("踏云已得    空中再点跳跃",2.4)
+        if leaving==Map.CAVE:
+            say("回澜已得    在地上出拳发射气刃",2.4)
+        return
+
+func _goal() -> String:
+    var x: float = player.position.x
+    match zone:
+        Map.CLOUDS:
+            return "彩云间    先向右登高，再折向左"
+        Map.ECHO:
+            return "猿声谷    反弹金球敲钟 %d / 3" % mini(3,fight.counters) if fight.guarded() else "回声已齐    向右取笺"
+        Map.SAIL:
+            return "万重山    碰风珠，接连出飞拳"
+        Map.BANK:
+            if x<660:
+                return "渡船被冲走了！向右跑，跳过断岸"
+            if x<1220:
+                return "踩头能弹起，地上出拳能击退"
+            if x<1940:
+                return "跳到半空点拳头，向前飞渡"
+            return "沿露珠去双铃渡    集八滴回血"
+        Map.FORK:
+            if arts==3:
+                return "双铃齐鸣！原地连跳两次登高"
+            if arts==Map.CLOUD:
+                return "向右进灯窟    迎着灯弹出拳"
+            if arts==Map.WAVE:
+                return "向左进云栈    踩鼓登高"
+            return "往左学二段跳    往右学气刃"
+        Map.SKY:
+            if x<1140 or (x>2190 and x<2800):
+                return "落在红鼓上    借力弹上云栈"
+            if x>3770:
+                return "穿过铃门    习得踏云"
+            return "碰到青色风珠    可再出飞拳"
+        Map.CAVE:
+            if x<1460:
+                return "迎着灯弹按拳反打，也能跳过"
+            if fight.guarded():
+                return "镇灯将    反弹金球，跳过冲撞"
+            return "水铃已开    右行取回澜"
+        Map.RIDGE:
+            if x<915:
+                return "跳到最高处再跳一次，越上断崖"
+            if x<2360:
+                return "裂纹石会坠落，接连起跳"
+            if x<3450:
+                return "二段跳接飞拳    碰风珠再点拳"
+            return "向右去敲渡钟"
+        Map.BEAST:
+            return fight.tip()
+        _:
+            return "墨潮来了！向右跑，别停下"
+
+func _hud():
+    hint.text = message if message_left>0 else _goal()
+    var scroll_id := _poem_at_feet()
+    if scroll_id>=0:
+        hint.text = "点卷轴入诗境    "+Map.PAGES[scroll_id]
+    meter.text = "心 %d / 5    露 %d / 8    笺 %d" % [player.health,dew,page_count()]
+    var torso := player.get_global_transform_with_canvas()*Vector2(0,-60)-ui.position
+
+    hint.modulate.a = smoothstep(100.0,186.0,torso.y)
+    var actors := [torso]
+    var transform := get_viewport().canvas_transform
+    for foe in fight.enemies:
+        if foe.hp>0:
+            actors.append(transform*(foe.at-Vector2(0,64))-ui.position)
+    for ball in fight.shots:
+        actors.append(transform*ball.pos-ui.position)
+    var pad_distance := 9999.0
+    for pos in actors:
+        pad_distance = minf(pad_distance,pos.distance_to(ui.pad_center()))
+    ui.fade_pad_near(pad_distance)
+    for key in ["jump","attack","skill"]:
+        var control: Button = ui.get_node(key)
+        var closest := 9999.0
+        for pos in actors:
+            closest = minf(closest,pos.distance_to(control.get_rect().get_center()))
+        control.modulate.a = lerpf(0.16,1,smoothstep(67,157,closest))
+    ui.get_node("skill").icon = TouchControls.SCROLL if scroll_id>=0 or not player.charged else TouchControls.FIST
+    ui.get_node("skill").modulate = Color("#ffdd82") if scroll_id>=0 else Color(1,1,1,ui.get_node("skill").modulate.a)
+    art.queue_redraw()
+
+func _physics_process(dt: float):
+    if finished or menu.visible or scroll.visible:
+        return
+    if Input.is_action_just_pressed("skill") and _poem_at_feet()>=0:
+        _visit_poem(_poem_at_feet())
+        return
+    if Input.is_action_just_pressed("skill") and not player.charged:
+        ui.hide()
+        scroll.open()
+        return
+    if slow>0:
+        slow -= dt
+        return
+    elapsed += dt
+    clock += dt
+    shield = maxf(0,shield-dt)
+    blink = maxf(0,blink-dt)
+    message_left = maxf(0,message_left-dt)
+    _tiles(dt)
+    _movement(dt)
+    if zone==Map.FLOOD:
+        wave_started = wave_started or player.position.x>355
+        if wave_started and wave_grace>0:
+            wave_grace -= dt
+        elif wave_started:
+            wall += dt * maxf(224, (player.position.x-wall-510)*1.5)
+        if player.position.x < wall+40:
+            _fall()
+            return
+    if player.position.y > 794:
+        _fall()
+        return
+    _gather()
+    fight.tick(dt)
+    _doors()
+    for s in sparks:
+        s.pos += s.v*dt
+        s.v.y += dt*530
+        s.life -= dt
+    sparks = sparks.filter(func(s): return s.life>0)
+    for t in trail:
+        t[2] -= dt
+    trail = trail.filter(func(t): return t[2]>0)
+    camera.position.x = lerpf(camera.position.x,_focus(),minf(1,dt*9))
+    # Only the upper terraces need vertical tracking. Keep takeoff and landing
+    # stable on the low route while reserving space below the hint ribbon.
+    var rise := clampf(347-player.position.y,0,172)
+    var focus_y := lerpf(camera.position.y,410-rise,minf(1,dt*10))
+    camera.position.y = minf(focus_y,player.position.y+145)
+    camera.offset = Vector2(sin(clock*77),cos(clock*99))*shake
+    shake = maxf(0,shake-65*dt)
+    _hud()

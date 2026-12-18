@@ -1,0 +1,4 @@
+interface:
+  display_name: "功夫学家 · Godot 测试"
+  short_description: "验证无窗口逻辑、桌面窗口、iPhone 模拟器和真机，归档游戏截图与日志"
+  default_prompt: "用 $godot-ios-test 检查当前版本，先运行无窗口测试，打开游戏或安装之前单独确认。"

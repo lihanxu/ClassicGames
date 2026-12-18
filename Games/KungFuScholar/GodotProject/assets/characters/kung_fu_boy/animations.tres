@@ -1,0 +1,134 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/attack/attack_0.png" id="1_rti1f"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/attack/attack_1.png" id="2_pfwq5"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/attack/attack_2.png" id="3_i4fte"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/attack/attack_3.png" id="4_y5uls"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/attack/attack_4.png" id="5_iwsud"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/attack/attack_5.png" id="6_xq4aq"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/fall/fall_0.png" id="7_aypkp"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/fall/fall_1.png" id="8_syv1m"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/fall/fall_2.png" id="9_474pd"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/idle/idle_0.png" id="10_cn02c"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/idle/idle_1.png" id="11_ftcx0"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/idle/idle_2.png" id="12_t2n8b"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/idle/idle_3.png" id="13_h4df4"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/idle/idle_4.png" id="14_je7yo"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/idle/idle_5.png" id="15_0xrwv"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/jump/jump_0.png" id="16_wffot"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/jump/jump_1.png" id="17_bv15f"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/jump/jump_2.png" id="18_sopaa"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/run/run_0.png" id="19_wab18"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/run/run_1.png" id="20_6lwgh"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/run/run_2.png" id="21_8yols"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/run/run_3.png" id="22_hich5"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/run/run_4.png" id="23_10axa"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/run/run_5.png" id="24_mnk4l"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/run/run_6.png" id="25_eqhax"]
+[ext_resource type="Texture2D" path="res://assets/characters/kung_fu_boy/run/run_7.png" id="26_lxai8"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_rti1f")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_pfwq5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_i4fte")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_y5uls")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_iwsud")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_xq4aq")
+}],
+"loop": 0,
+"name": &"attack",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("7_aypkp")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_syv1m")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_474pd")
+}],
+"loop": 0,
+"name": &"fall",
+"speed": 7.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("10_cn02c")
+}, {
+"duration": 1.0,
+"texture": ExtResource("11_ftcx0")
+}, {
+"duration": 1.0,
+"texture": ExtResource("12_t2n8b")
+}, {
+"duration": 1.0,
+"texture": ExtResource("13_h4df4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("14_je7yo")
+}, {
+"duration": 1.0,
+"texture": ExtResource("15_0xrwv")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("16_wffot")
+}, {
+"duration": 1.0,
+"texture": ExtResource("17_bv15f")
+}, {
+"duration": 1.0,
+"texture": ExtResource("18_sopaa")
+}],
+"loop": 0,
+"name": &"jump",
+"speed": 7.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("19_wab18")
+}, {
+"duration": 1.0,
+"texture": ExtResource("20_6lwgh")
+}, {
+"duration": 1.0,
+"texture": ExtResource("21_8yols")
+}, {
+"duration": 1.0,
+"texture": ExtResource("22_hich5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("23_10axa")
+}, {
+"duration": 1.0,
+"texture": ExtResource("24_mnk4l")
+}, {
+"duration": 1.0,
+"texture": ExtResource("25_eqhax")
+}, {
+"duration": 1.0,
+"texture": ExtResource("26_lxai8")
+}],
+"loop": 1,
+"name": &"run",
+"speed": 12.0
+}]

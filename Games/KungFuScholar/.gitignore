@@ -1,0 +1,10 @@
+.godot/
+iOS/
+Documents/TestReports/
+*.xcarchive/
+*.pck
+*.ipa
+*.mobileprovision
+*.p12
+export_credentials.cfg
+.DS_Store
