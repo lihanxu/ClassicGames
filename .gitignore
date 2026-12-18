@@ -31,3 +31,5 @@ Packages/
 *.swp
 *~
 .idea/
+
+.worktree/
