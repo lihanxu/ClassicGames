@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>功夫学家 · 一苇渡江</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#103935;--jade:#14655c;--paper:#fff9e8;--line:#ccb988;--red:#a33a26}
+body{margin:0;background:#eee5cc;color:var(--ink);font:16px/1.65 -apple-system,"PingFang SC",sans-serif}
+main{width:min(1210px,94%);margin:3vh auto 4vh}
+header,.toolbar,.row,nav{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+h1,h2,.seal{font-family:"Kaiti SC",STKaiti,"Songti SC",serif}
+h1{font-size:clamp(32px,5vw,52px);margin:0;letter-spacing:4px}
+h2{font-size:30px;line-height:1.3;margin:.45em 0 .7em}
+small{color:#5f5a42}
+.seal{color:var(--red);border:3px double var(--red);padding:1px 10px;font-size:20px;font-weight:bold;letter-spacing:3px}
+.toolbar{margin:22px 0 10px}
+button,a{color:inherit;font:inherit}
+button{cursor:pointer;min-height:43px;border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:5px 14px}
+button:focus-visible,a:focus-visible{outline:3px solid #2665d6;outline-offset:2px}
+button:hover{border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--jade);color:white}
+nav{margin:18px 0;gap:5px}
+nav button{flex:1;white-space:nowrap;padding:6px}
+nav button[aria-current=step]{background:var(--red);color:white}
+nav button span{display:block;font-size:12px;letter-spacing:1px}
+section{display:grid;grid-template-columns:minmax(0,2fr) minmax(315px,1fr);background:var(--paper);border:1px solid var(--line);padding:20px;gap:22px}
+img{width:100%;display:block;aspect-ratio:2622/1206;border-radius:4px}
+.row{margin-top:14px}
+aside{border-left:1px solid var(--line);padding:4px 0 4px 22px}
+strong{color:var(--red)}
+#path{min-height:47px}
+#tip{padding:13px;border-left:4px solid var(--jade);background:#efe9d1}
+footer{margin-top:14px}
+@media(max-width:900px){section{grid-template-columns:1fr;padding:12px;gap:14px}aside{border:none;padding:0}nav button{flex:0 0 calc(25% - 4px)}.seal{display:none}}
+</style>
+<main>
+<header><div><small>功夫学家　/　1.2.0　/　关卡手册</small><h1>一苇渡江</h1></div><div class="seal">行山谱</div></header>
+<div class="toolbar"><button id="sky">先走云栈</button><button id="wave">先走灯窟</button><button id="poems">包含三处诗境</button></div>
+<div id="path"></div>
+<nav id="stops" aria-label="沿途关卡"></nav>
+<section>
+<div><a id="large" target="_blank" rel="noopener"><img id="pic" alt="游戏画面"></a>
+<div class="row"><button id="prev">← 上一处</button><small id="index"></small><button id="next">下一处 →</button></div></div>
+<aside aria-live="polite"><strong id="region"></strong><h2 id="title"></h2><p id="goal"></p><div id="tip"></div></aside>
+</section>
+<footer><small>画面来自两条 iPhone 17 模拟器实测路线。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const guide={
+ bank:["芦岸","找到第一处断岸","沿着金色露珠向右起跳。踩中面具头顶能把自己弹向下一块台面。","每八滴露水补一心，并提供两秒保护。"],
+ cloud_scroll:["彩云间","向山顶折返","从芦岸跳上画笺高台。落稳后点卷轴，进入第一处诗境。先向右登高，趁断台还没塌向左跳。","彩云护身能在每段普通路线免一次落水损失。"],
+ flight:["飞拳","把拳头当作脚步","第一次大缺口前起跳，角色仍在空中时点拳头。飞拳沿面朝的方向横移，结束后可以继续调整方向。","脚下的青弧表示还能飞拳。"],
+ fork:["双铃渡","两条路，两种功夫","敲两侧的铃，解开头顶的封印。每取一铃就会回到渡口。两铃齐后原地跳到最高处，再跳一次。","可以在暂停菜单中放弃当前一翼，改走另一侧。"],
+ drum:["云栈","把落地变成起跳","从红鼓上方落下，借鼓的弹力跃上云栈。松开摇杆能缩短落点。","有气刃时，在地上朝对岸出拳可以先清掉面具。"],
+ cloud:["云铃","从会动的台面离开","等升降台接近，朝风珠飞拳，落地后再往右跳。","拿到踏云，空中可补一次跳跃。脚下金弧代表还可以再跳。"],
+ cave:["灯窟","把来弹还给对手","金球接近身体前，面对它点拳头。也可以借高台绕行。","先拿云铃就能二段跳，越过面具或避开来弹。"],
+ echo:["猿声谷","三次回声","在灯窟上层靠近画笺后点卷轴。面朝铜锣，等金球来到面前再出拳，连续把三颗球打回去。","完成后反弹造成的伤害从 3 提高到 4。"],
+ elite:["水铃","跳过镇灯将","看见红线后等它起步，再从头顶越过。对手收势时追上去出拳。","拿到回澜，地面出拳会带出气刃。"],
+ relay:["断峡","让飞拳接力","从渡口高门进入断峡。用二段跳登上陡崖，连续起跳离开裂纹石。碰到青色风珠，就能再飞一次。","休息石有渡灯，点亮后失误从这里继续。"],
+ sail:["万重山","五次飞拳不落地","从断峡的弹鼓起跳，在高处的画笺旁点卷轴。瞄准四颗风珠，保持方向，每次重新亮起青弧就按拳。","拿到此笺后，追舟时墨潮会晚 1.5 秒起动。"],
+ lion:["镇水台","迎击镇水狮","面对狮子打回金球。收势时可以连出气刃。平地或上层平台都能换位。","补诗可以蓄力，下一拳有破甲效果。"],
+ lion_rush:["二式","防它回头","体力减半后，镇水狮会连续扑击。看到红线再跳，落地先找对手的位置。","在空中用飞拳可穿过冲撞，回头再追击。"],
+ flood:["追舟","把三种动作连起来","踏上裂纹台就跳，踩红鼓借力，最后从高台飞往远岸。错过船会从追逐起点再试。","追逐从离开出生台附近开始。失败无需重打镇水狮。"],
+ delivered:["轻舟","把信交到对岸","送信、集齐三笺、无伤无重试分别可获一枚金印。首页保留最佳成绩。","再玩一次，试试用另一种取铃顺序抵达山顶。"]
+}
+let water=false,all=true,current="bank",route=[]
+function show(id){
+ current=id
+ const i=route.indexOf(id), [label,title,goal,tip]=guide[id]
+ Array.from($("stops").children).forEach((b,j)=>b.setAttribute("aria-current",j===i?"step":"false"))
+ $("index").textContent=(i+1)+" / "+route.length
+ $("region").textContent=label
+ $("title").textContent=title
+ $("goal").textContent=goal
+ $("tip").textContent=tip
+ $("pic").alt=label+" · "+title
+ $("large").href=$("pic").src="screens/river/"+(id==="delivered"&&!all?"direct":id)+".jpg"
+}
+function build(){
+ const sky=["drum","cloud"],wave=all?["cave","echo","elite"]:["cave","elite"]
+ route=["bank",...(all?["cloud_scroll"]:[]),"flight","fork",...(water?[...wave,...sky]:[...sky,...wave]),"relay",...(all?["sail"]:[]),"lion","lion_rush","flood","delivered"]
+ $("stops").replaceChildren()
+ route.forEach((id,i)=>{
+   const b=document.createElement("button")
+   b.innerHTML="<span>"+String(i+1).padStart(2,"0")+"</span>"+guide[id][0]
+   b.onclick=()=>show(id)
+   $("stops").appendChild(b)
+ })
+ $("sky").setAttribute("aria-pressed",String(!water))
+ $("wave").setAttribute("aria-pressed",String(water))
+ $("poems").setAttribute("aria-pressed",String(all))
+ $("path").textContent=water?"先学回澜，地面出拳能打远。回到云栈时可以先清对岸的敌人。":"先学踏云，在空中多跳一次。再去灯窟就能绕过低处的敌弹。"
+ show(route.includes(current)?current:"fork")
+}
+function move(n){show(route[(route.indexOf(current)+n+route.length)%route.length])}
+$("prev").onclick=()=>move(-1)
+$("next").onclick=()=>move(1)
+$("sky").onclick=()=>{water=false;build()}
+$("wave").onclick=()=>{water=true;build()}
+$("poems").onclick=()=>{all=!all;build()}
+document.addEventListener("keydown",e=>{if(!e.metaKey&&!e.altKey&&!e.ctrlKey&&["ArrowRight","ArrowLeft"].includes(e.key)){e.preventDefault();move(e.key==="ArrowRight"?1:-1)}})
+build()
+</script>
+</html>
