@@ -116,6 +116,8 @@ func _create_touch_hud() -> void:
 
 func _leave_practice(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		if get_tree().has_meta("old_trail"):
+			get_tree().remove_meta("old_trail")
 		get_tree().change_scene_to_file.call_deferred("res://scenes/main/adventure.tscn")
 
 func _open_scroll() -> void:

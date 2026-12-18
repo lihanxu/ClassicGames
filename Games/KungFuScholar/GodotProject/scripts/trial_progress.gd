@@ -59,6 +59,8 @@ func _decode(path: String) -> Dictionary:
         return {}
     if not value.get("music", true) is bool or not value.get("wind", true) is bool:
         return {}
+    if value.has("river") and not _valid_river(value.river):
+        return {}
     for entry in value.routes.values():
         if not entry is Dictionary or not entry.get("run") is Dictionary or not entry.get("poems") is Array:
             return {}
@@ -96,6 +98,28 @@ func _decode(path: String) -> Dictionary:
             if not run.get(key) is float or run[key] < 0 or not is_finite(run[key]):
                 return {}
     return value
+
+static func _valid_river(state: Variant) -> bool:
+    if not state is Dictionary:
+        return false
+    if not _counter(state.get("medals"),3) or not state.get("best") is float or not is_finite(state.best) or state.best < 0:
+        return false
+    if not state.has("zone"):
+        return true
+    for key in ["zone","arts","pages","paper","hits","falls","flag","dew","chain","hearts"]:
+        if not _counter(state.get(key), 999999):
+            return false
+    if state.zone > 6 or state.arts > 3 or state.paper > 7 or state.dew > 7 or state.hearts < 1 or state.hearts > 5:
+        return false
+    var map := preload("res://scripts/river_map.gd").room(int(state.zone))
+    if state.flag > map.get("flags",[]).size() or (state.zone >= 4 and state.arts != 3):
+        return false
+    if not state.get("taken") is Array or state.taken.size() > 150:
+        return false
+    for key in state.taken:
+        if not key is String or key.length() > 15:
+            return false
+    return state.get("elapsed") is float and is_finite(state.elapsed) and state.elapsed >= 0
 
 static func _counter(value: Variant, limit: int) -> bool:
     return value is float and value >= 0 and value <= limit and value == floor(value)

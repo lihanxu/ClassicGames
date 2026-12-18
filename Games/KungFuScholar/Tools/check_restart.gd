@@ -11,6 +11,7 @@ func run():
         return
     var path := "user://restart_" + args[0] + ".json"
     set_meta("test_profile", path)
+    set_meta("old_trail", true)
     change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
     await scene_changed
     var level = current_scene

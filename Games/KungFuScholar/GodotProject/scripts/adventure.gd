@@ -358,8 +358,21 @@ func _continue_run():
 
 func _home():
     ui.hide()
+    if walk and not get_tree().has_meta("old_trail"):
+        menu.chapter.text = "第一关    一苇渡江"
+        var route: Dictionary = profile.data.get("river", {})
+        var ongoing := route.has("zone")
+        var message := "踏云取双铃    赶在墨潮前送信"
+        var detail := "左右选路    空中出拳能飞越断岸"
+        if ongoing:
+            detail = "上回停在%s    诗笺 %d / 3" % [preload("res://scripts/river_map.gd").NAMES[int(route.zone)], int(route.pages)]
+        elif route.get("best",0) > 0:
+            detail = "渡江最快 %d 秒    最多 %d 枚金印" % [ceili(route.best),int(route.medals)]
+        menu.present("start", "功夫学家", message, profile.warning if profile.warning else detail,
+            [["继续渡江" if ongoing else "一苇渡江","river"],["竹影三试","classic"],["自由练功","practice"]])
+        return
     var line := trial.opening
-    var options := [["开始闯关","start"], ["自由练功","practice"]]
+    var options := [["开始闯关","start"], ["主菜单","title"] if walk else ["自由练功","practice"]]
     if record.medals > 0:
         line = "最快 %02d分%02d秒    最多 %d 枚金印" % [floori(record.best/60.0), int(record.best)%60, record.medals]
         if not record.best:
@@ -471,6 +484,14 @@ func _action(action: String):
                 _leave_lookout()
         "skip":
             _leave_lookout()
+        "river":
+            get_tree().change_scene_to_file.call_deferred("res://scenes/main/river.tscn")
+        "classic":
+            get_tree().set_meta("old_trail", true)
+            _home()
+        "title":
+            get_tree().remove_meta("old_trail")
+            _home()
         "practice":
             get_tree().change_scene_to_file.call_deferred("res://scenes/main/main.tscn")
         "home":

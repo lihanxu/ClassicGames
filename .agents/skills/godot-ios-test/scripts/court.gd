@@ -724,7 +724,11 @@ func run():
     await tick(30)
     record("RUN %s %s" % [RUN, SUITE])
     record("Godot %s | %s %s | %s | %s" % [Engine.get_version_info().string, OS.get_name(), OS.get_version(), OS.get_model_name(), RenderingServer.get_video_adapter_name()])
+    if SUITE in ["river","river_wave"]:
+        await river_run()
     if SUITE in ["trial", "all"]:
+        if not get_tree().has_meta("old_trail"):
+            await button_tap(get_tree().current_scene.menu.buttons[1])
         if SOAK_SECONDS:
             await endurance()
         else:
@@ -748,3 +752,232 @@ func run():
     if OS.get_name() != "iOS":
         get_tree().quit(0 if errors == 0 else 1)
     queue_free()
+
+func river_run_to(target: float, strike:=true):
+    var from: int = scene.zone
+    var sign_x := 1 if player.position.x<target else -1
+    var button := "move_right" if sign_x>0 else "move_left"
+    finger(0,button,true)
+    var before: int = scene.falls
+    for i in 360:
+        if (target-player.position.x)*sign_x<3 or scene.zone!=from or scene.finished or scene.falls!=before:
+            break
+        if strike and i%17==0 and player.is_on_floor():
+            finger(1,"attack",true)
+        if i%17==2:
+            finger(1,"attack",false)
+        await tick(1)
+    finger(0,button,false)
+    finger(1,"attack",false)
+    await tick(4)
+    record("run %d @%d %s hp%d falls%d"%[target,scene.zone,player.position,player.health,scene.falls])
+
+func leap(x: int, extra:=-1, thrust:=-1, boost:=-1, photo:=""):
+    var direction := 1 if player.position.x<x else -1
+    var key := "move_right" if direction==1 else "move_left"
+    var prev: int = scene.falls
+    finger(0,key,true)
+    for i in 175:
+        if scene.falls>prev or scene.finished:
+            break
+        if i==0 or i==extra:
+            finger(1,"jump",true)
+        if i==3 or (extra>=0 and i==extra+3):
+            finger(1,"jump",false)
+        if i==thrust or i==boost:
+            finger(2,"attack",true)
+        if (thrust>=0 and i==thrust+3) or (boost>=0 and i==boost+3):
+            finger(2,"attack",false)
+        if i==29 and not photo.is_empty():
+            shot(photo)
+        if direction*(x-player.position.x)<4:
+            finger(0,key,false)
+        if i>8 and player.is_on_floor() and player.velocity.y>=0 and scene.land_index>=0:
+            break
+        await tick(1)
+    finger(1,"jump",false)
+    finger(2,"attack",false)
+    finger(0,key,false)
+    await tick(2)
+    record("jump %d @%d %s hp%d falls%d"%[x,scene.zone,player.position,player.health,scene.falls])
+
+func duel():
+    var left_hand := ""
+    var portrait := false
+    var second := false
+    var boss: bool = scene.zone==5
+    for i in 1700:
+        if not scene.fight.guarded():
+            break
+        var foe: Dictionary = scene.fight.enemies[-1]
+        var dx: float = foe.at.x-player.position.x
+        var key := "move_right" if dx>0 else "move_left"
+        var range_x := 390 if boss else 103
+        if absf(dx)<range_x and scene.facing*dx>0:
+            key = ""
+        if left_hand!=key:
+            if left_hand!="":
+                finger(0,left_hand,false)
+            if key!="":
+                finger(0,key,true)
+            left_hand = key
+        finger(1,"attack",false)
+        finger(2,"jump",false)
+        if foe.phase=="aim" and foe.left<0.26 and player.is_on_floor():
+            finger(2,"jump",true)
+        elif player.is_on_floor() and i%13==0:
+            finger(1,"attack",true)
+        if (not boss or foe.phase=="draw") and not portrait:
+            shot("lion" if boss else "elite")
+            portrait = true
+        if boss and scene.fight.phase_two and not second and foe.phase=="aim":
+            shot("lion_rush")
+            second = true
+        await tick(1)
+    if left_hand!="":
+        finger(0,left_hand,false)
+    finger(1,"attack",false)
+    finger(2,"jump",false)
+    await tick(9)
+    record("duel @%d %s hp%d falls%d reflected%d"%[scene.zone,player.position,player.health,scene.falls,scene.fight.counters])
+    check(not scene.fight.guarded(),"Defeat lion" if boss else "Defeat elite")
+
+func sky_route():
+    await river_run_to(154)
+    check(scene.zone==2,"Cloud gate")
+    if errors:
+        return
+    await river_run_to(532)
+    await leap(1250,-1,-1,-1,"drum")
+    await river_run_to(1510)
+    await leap(1910)
+    await river_run_to(2180)
+    await leap(2970)
+    await shot("cloud")
+    await river_run_to(3050)
+    await leap(3470,-1,24)
+    await river_run_to(3540)
+    await leap(3860)
+    await river_run_to(4040)
+    check(scene.zone==1 and (scene.arts&1)!=0,"Cloud step")
+
+func cave_route():
+    await river_run_to(1570)
+    check(scene.zone==3,"Cave gate")
+    if errors:
+        return
+    await river_run_to(580,false)
+    await shot("cave")
+    if SUITE=="river_wave":
+        await leap(794)
+        await leap(1095)
+        check(scene.page_count()==2,"Cave scroll")
+        await shot("moon")
+        await leap(1470)
+        await leap(1750)
+    else:
+        await river_run_to(1290)
+        await leap(1710,-1,20)
+    await river_run_to(2160)
+    await leap(2520)
+    await river_run_to(2640)
+    await leap(3030)
+    await duel()
+    await river_run_to(3760)
+    check(scene.zone==1 and (scene.arts&2)!=0,"Wave fist")
+
+func river_run():
+    scene = get_tree().current_scene
+    player = scene.player
+    post = scene.training_dummy
+    await shot("river_title")
+    await button_tap(scene.menu.buttons[0])
+    await tick(18)
+    scene = get_tree().current_scene
+    player = scene.player
+    post = scene.training_dummy
+    if rendered:
+        await RenderingServer.frame_post_draw
+        layout()
+    check(scene.zone==0 and player.is_on_floor(),"River entry")
+    await shot("bank")
+    await river_run_to(575)
+    await leap(930)
+    if SUITE=="river_wave":
+        await river_run_to(1120)
+        await leap(1290)
+        await leap(1620)
+        check(scene.page_count()==1,"Reed scroll")
+        await shot("reed")
+        await leap(2090,-1,24,-1,"flight")
+    else:
+        await river_run_to(1425)
+        await leap(2010,-1,24,-1,"flight")
+    check(player.position.x>1910 and scene.falls==0,"Clear long gap")
+    if errors:
+        return
+    await river_run_to(2480)
+    await leap(2770)
+    await river_run_to(2910)
+    await leap(3250)
+    await river_run_to(3450)
+    check(scene.zone==1,"Fork reached")
+    if errors:
+        return
+    await shot("fork")
+    if SUITE=="river_wave":
+        await cave_route()
+        if not errors:
+            await sky_route()
+    else:
+        await sky_route()
+        if not errors:
+            await cave_route()
+    if errors:
+        return
+    await leap(875,26)
+    check(scene.zone==4,"Double jump gate")
+    if errors:
+        return
+    await river_run_to(585)
+    await leap(924,26)
+    await river_run_to(1240)
+    await leap(1550)
+    await leap(1980)
+    await leap(2350)
+    await river_run_to(2660)
+    await leap(3650,46,25,60,"relay")
+    check(scene.flag>=1 and player.position.x>=3460,"Wind relay")
+    if errors:
+        return
+    await river_run_to(3840)
+    await leap(4480)
+    if SUITE=="river_wave":
+        await river_run_to(4540)
+        check(scene.page_count()==3, "Poem complete")
+    await river_run_to(4610)
+    await leap(5010)
+    await river_run_to(5160)
+    check(scene.zone==5,"Guardian stage")
+    if errors:
+        return
+    await duel()
+    check(scene.fight.phase_two,"Second style")
+    await river_run_to(1490)
+    check(scene.zone==6,"Flood stage")
+    if errors:
+        return
+    await river_run_to(610)
+    await leap(971,-1,-1,-1,"flood")
+    await leap(1390,23)
+    await leap(1850,27)
+    await river_run_to(2120)
+    await leap(2960)
+    await river_run_to(3130)
+    await leap(3785,27,51)
+    await leap(4250,25)
+    await river_run_to(4500)
+    check(scene.finished and scene.menu.mode=="won","Delivered letter")
+    if not errors:
+        await shot("delivered")
+        record("Crossing %.2f s, hits %s, falls %s, pages %s"%[scene.elapsed,scene.hits,scene.falls,scene.page_count()])

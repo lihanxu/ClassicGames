@@ -1,0 +1,86 @@
+extends SceneTree
+
+const Route := preload("res://scripts/river_map.gd")
+const Profile := preload("res://scripts/trial_progress.gd")
+var game
+var failed := false
+
+func _initialize():
+    run.call_deferred()
+
+func verify(ok: bool, label: String):
+    if not ok:
+        print("FAIL ",label)
+        failed = true
+
+func step(count: int):
+    for i in count:
+        await physics_frame
+
+func press(action: String):
+    Input.action_press(action)
+    await step(2)
+    Input.action_release(action)
+
+func run():
+    change_scene_to_file("res://scenes/main/river.tscn")
+    await scene_changed
+    game = current_scene
+    await step(12)
+    var hero = game.player
+    verify(hero.is_on_floor() and game.dash_ready, "Start on rock")
+    await press("jump")
+    await step(18)
+    var x: float = hero.position.x
+    await press("attack")
+    await step(13)
+    verify(hero.position.x-x>205 and not game.dash_ready, "Air strike")
+    await press("attack")
+    verify(game.dash==0, "Cannot reuse dash")
+    await step(65)
+    verify(game.dash_ready and hero.is_on_floor(), "Landing refresh")
+    var start: float = game.elapsed
+    game._action("pause")
+    await step(20)
+    verify(game.elapsed==start and paused,"Pause freezes")
+    game.menu._select(0)
+    await step(6)
+    game.enter(Route.FORK)
+    verify(game.locked(Route.RIDGE) and not game.locked(Route.SKY) and not game.locked(Route.CAVE),"Branch choice")
+    game.arts = Route.CLOUD
+    verify(game.locked(Route.RIDGE) and game.locked(Route.SKY),"Partial key")
+    game.enter(Route.CAVE)
+    await step(10)
+    var enemy: Dictionary = game.fight.enemies[0]
+    game.fight.shots.append({"pos":hero.position+Vector2(90,-62),"vx":-270,"team":-1,"life":2.0,"source":enemy})
+    await press("attack")
+    verify(game.fight.counters==1 and game.fight.shots[0].team==1,"Punch reflects")
+    game.arts = 3
+    game.enter(Route.RIDGE,1)
+    await step(8)
+    verify(hero.position.x==2520 and hero.is_on_floor(),"Ridge flag")
+    hero.position.y = 815
+    await step(8)
+    verify(game.falls==1 and hero.position.x==2520 and hero.health==4,"Water retry")
+    game._action("pause")
+    var saved := Profile.new()
+    saved.read(game.profile.file)
+    verify(saved.data.has("river") and saved.data.river.flag==1 and saved.data.river.arts==3, "River persistence")
+    if saved.data.has("river"):
+        saved.data.river.zone = 99
+        verify(not Profile._valid_river(saved.data.river),"Reject missing room")
+    game.menu._select(0)
+    game.enter(Route.BEAST)
+    await step(10)
+    var lion: Dictionary = game.fight.enemies[0]
+    game.fight._damage(lion,99,true)
+    verify(game.fight.phase_two and lion.hp==7 and game.fight.guarded(),"Mandatory second style")
+    game.enter(Route.FLOOD)
+    await step(10)
+    game.wall = hero.position.x
+    await step(6)
+    verify(game.zone==Route.FLOOD and game.falls==2 and not game.wave_started,"Flood local retry")
+    game._win()
+    verify(game.finished and game.profile.data.river.best>0 and not game.profile.data.river.has("zone"),"Final save")
+    print("River checks: ", "FAILED" if failed else "PASS")
+    quit(1 if failed else 0)

@@ -100,6 +100,7 @@ func run() -> void:
     check_storage()
     check_definitions()
     root.size = Vector2i(2622, 1206)
+    set_meta("old_trail", true)
     change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
     await scene_changed
     game = current_scene
@@ -349,6 +350,8 @@ func run() -> void:
     await tick(6)
     check(current_scene.menu.mode == "start","Home")
     await option(current_scene.menu.buttons[1])
+    await tick(3)
+    await option(current_scene.menu.buttons[2])
     await tick(10)
     check(not paused and current_scene.scene_file_path.ends_with("/main.tscn"),"Practice")
     print("Adventure checks: ", "FAILED" if failed else "PASS")

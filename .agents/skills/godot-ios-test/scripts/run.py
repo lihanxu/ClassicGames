@@ -19,7 +19,7 @@ GODOT = os.environ.get("GODOT", "/Applications/Godot.app/Contents/MacOS/Godot")
 ROOT = Path.cwd()
 if (ROOT / "Games/KungFuScholar/GodotProject/project.godot").is_file():
     ROOT = ROOT / "Games/KungFuScholar"
-CHECKS = ("player", "training", "fullscreen", "skill", "adventure")
+CHECKS = ("player", "training", "fullscreen", "skill", "adventure", "river")
 SHOTS = {"trial": ["title", "privacy", "licenses", "letter", "trailhead", "farewell", "sound_panel", "lesson", "wheel", "lost", "takeoff", "seals", "continue_game", "review", "lookout", "story", "pavilion", "sun", "map", "crane", "blossom", "badger", "high_palm", "puppet", "sweep", "guardian", "warning", "gate", "victory",
                   "ferry", "spring", "ferry_won"],
          "skill": ["poem", "correct", "ready", "power"],
@@ -36,12 +36,16 @@ REQUIRED = {"trial": ["Entry", "Privacy access", "Embedded licenses", "Guide clo
                          "Tap before landing", "Buffered jump", "Single buffered jump", "On post", "Off post", "Ledge jump"]}
 
 
+RIVER_SHOTS = ["river_title","bank","flight","fork","drum","cloud","cave","elite","relay","lion","lion_rush","flood","delivered"]
+RIVER_MARKERS = ["River entry","Clear long gap","Fork reached","Cloud gate","Cloud step","Cave gate","Defeat elite","Wave fist","Double jump gate","Wind relay","Guardian stage","Defeat lion","Second style","Flood stage","Delivered letter"]
+
+
 def arguments():
     p = argparse.ArgumentParser(description="功夫学家回归测试。默认只运行无窗口检查。")
     p.add_argument("mode", nargs="?", default="headless",
                    choices=["headless", "window", "simulator", "device", "targets"])
     p.add_argument("--target", help="从 targets 获取的确切 UDID")
-    p.add_argument("--suite", choices=["skill", "training", "trial", "all"], default="all")
+    p.add_argument("--suite", choices=["skill", "training", "trial", "river", "river_wave", "all"], default="all")
     p.add_argument("--size", help="桌面窗口宽x高，例如 1280x720")
     p.add_argument("--confirmed", action="store_true", help="仅在本次显性操作获用户确认后使用")
     p.add_argument("--compat-48", action="store_true", help="允许已知模板的临时 ARM64 模拟器兼容构建")
@@ -107,6 +111,16 @@ def validate(folder, run, suite, rendered):
                 raise RuntimeError("未验证 " + marker)
     elif suite == "trial" and "PASS Victory pages 1" not in log:
         raise RuntimeError("未核对画笺结算")
+    if suite in ("river","river_wave"):
+        if suite == "river_wave":
+            pictures.extend(["reed","moon"])
+            for marker in ["Reed scroll","Cave scroll","Poem complete"]:
+                if "PASS " + marker not in log:
+                    raise RuntimeError("缺少诗笺 " + marker)
+        pictures.extend(RIVER_SHOTS)
+        for marker in RIVER_MARKERS:
+            if "PASS " + marker not in log:
+                raise RuntimeError("未验证 " + marker)
     pictures.append("court")
     if log.count("PASS Court ready") != scenes + 1:
         raise RuntimeError("缺少场景复位记录")
