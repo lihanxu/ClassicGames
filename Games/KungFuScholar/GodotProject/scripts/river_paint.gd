@@ -71,9 +71,9 @@ func _background():
     for x in 5:
         var a := floorf(x*SKY.get_width()/5.0)
         var b := floorf((x+1)*SKY.get_width()/5.0)
-        draw_texture_rect_region(SKY,Rect2(sx+sky_w*a/SKY.get_width(),410-h/2,sky_w*(b-a)/SKY.get_width(),h),
+        draw_texture_rect_region(SKY,Rect2(sx+sky_w*a/SKY.get_width(),level.camera.position.y-h/2,sky_w*(b-a)/SKY.get_width(),h),
             Rect2(a,0,b-a,SKY.get_height()),tint,false,false)
-    if level.zone in [Map.CAVE,Map.FLOOD]:
+    if level.zone in [Map.CAVE,Map.ECHO,Map.FLOOD]:
         disk(Vector2(mid+233,205),84,Color("#ffe29730"))
         disk(Vector2(mid+233,205),61,Color("#ffedbd"))
         for i in range(52):
@@ -83,19 +83,43 @@ func _background():
         var x := left+fposmod(i*351.0-mid*0.2+t*11,right-left+400)-200
         var y := 212+58*(i%6)
         oval(Vector2(x,y),115+i*8,3,Color("#fff7d645"))
-    # Distant ink ridges move more slowly than the jumping surfaces.
-    for i in range(-2,15):
-        var x := mid+i*196-fposmod(mid*0.37,196)-860
-        var y := 618+58*sin((x-mid*0.63)*0.031)
-        poly([Vector2(x,760),Vector2(x+151,y+22),Vector2(x+232,y),Vector2(x+390,760)],Color("#124a5045"))
+    # Reed silhouettes along the far bank frame the water and leave jump arcs clear.
+    if level.zone in [Map.BANK,Map.FORK,Map.RIDGE,Map.FLOOD]:
+        var bend := 0.35*sin(t*1.3)
+        for i in range(-6,7):
+            var x := mid + i*218 - fposmod(mid*0.38,218)
+            var height := 50+41*cos(floor(mid*0.38/218)+i)
+            for j in range(6):
+                var root := Vector2(x+j*11,742)
+                var top := root+Vector2(j*9-20+14*bend,-height-31*sin(j)-52)
+                var blade := Color("#1654508e")
+                draw_line(root,top,blade,3)
+                draw_line(top,top+Vector2((top.x-root.x)*0.2,-16),blade,6)
+                poly([root+Vector2(2,0),root+Vector2(-22-j*4,-48),root+Vector2(-6,0)],blade)
+    else:
+        for i in range(8):
+            var x := left+fposmod(i*374.0-mid*0.23+t*20,right-left+270)-135
+            var y := 615+62*sin(i*51)
+            for n in 5:
+                oval(Vector2(x+n*38,y-28*sin(n)),84,19,Color("#fff8d424"))
     for n in range(23):
         var p := Vector2(left+fposmod(n*183+t*17-mid*0.5,right-left),246+fposmod(n*87+t*11,465))
         disk(p,2+sin(t+n),Color("#fff4aaad"))
-    if level.zone==Map.CAVE:
+    if level.zone in [Map.CAVE,Map.ECHO]:
         for i in range(24):
             var x := floorf(left/105)*105 + i*105
             var y := 75+57*sin(x*2)
             poly([Vector2(x-100,-150),Vector2(x+132,-150),Vector2(x+28,y),Vector2(x,y+55),Vector2(x-55,y)],INK)
+    if level.zone in [Map.CAVE,Map.ECHO]:
+        for i in 13:
+            var x := floorf(left/173)*173+i*173
+            var y := 152+50*sin(x)+6*cos(t+i*3)
+            var glow := Vector2(x,y)
+            draw_line(Vector2(x,0),glow,INK,3)
+            disk(glow,34,Color("#ffc14c27"))
+            oval(glow,12,19,RED)
+            oval(glow,7,15,GOLD)
+            draw_line(glow+Vector2(0,18),glow+Vector2(0,29),GOLD,3)
     if level.zone==Map.BEAST:
         for x in [62,1568]:
             _standard(Vector2(x,625))
@@ -113,6 +137,11 @@ func _island(p: Dictionary):
     var x: float = p.x
     var y: float = p.y
     var w: float = p.end-x
+    if x<=0:
+        w += x+550
+        x = -550
+    if p.end>=level.area.width:
+        w = level.area.width+550-x
     var base := Vector2(x,y)
     if p.type=="boat":
         poly([base-Vector2(19,14),base+Vector2(913,-14),base+Vector2(837,134),base+Vector2(130,134)],Color("#733322"))
@@ -188,6 +217,14 @@ func _lamp(b: Vector2,on: bool):
 
 func _arch(row: Array):
     var p := Vector2(row[0],row[1])
+    if level.zone==Map.CLOUDS:
+        var token := p-Vector2(0,68)
+        disk(token,53,Color("#ffca5b6a"))
+        ring(token,44,INK,5)
+        disk(token,39,RED)
+        ring(token,35,GOLD,3)
+        label(token,"笺",40)
+        return
     var locked: bool = level.locked(row[2])
     var post := Color("#944327") if not locked else Color("#455652")
     for side in [-1,1]:
@@ -258,10 +295,34 @@ func _actors():
         var p := s-Vector2(0,r+13+sin(t*5+e.home)*4)
         if e.kind=="lantern":
             p.y -= 10
+        if e.kind=="gong":
+            draw_line(s-Vector2(80,0),s-Vector2(80,200),INK,15)
+            draw_line(s+Vector2(80,0),s+Vector2(80,-200),INK,15)
+            draw_line(s+Vector2(-106,-200),s+Vector2(106,-200),RED,15)
+            p.y = s.y-99
+            draw_line(p,s-Vector2(0,194),GOLD,5)
+            disk(p,74,INK)
+            disk(p,67,GOLD)
+            ring(p,59,RED,3)
+            ring(p,37,INK,4)
+            disk(p,34,RED)
+            label(p,"鸣",31)
+            if e.phase=="draw":
+                ring(p,81+e.left*55,PAPER,5)
+            continue
         var red := Color("#a22639") if level.fight.phase_two else RED
         if e.flash>0:
             red = PAPER
-        if large:
+        if large and e.kind=="elite":
+            for side in [-1,1]:
+                var b := p+Vector2(side*r,0)
+                poly([b+Vector2(0,12),b+Vector2(43*side,-58),b+Vector2(32*side,34),b+Vector2(0,47)],INK)
+                path([b,b+Vector2(35*side,-37),b+Vector2(20*side,15)],GOLD,5)
+            for n in 3:
+                oval(p-Vector2(0,r+n*10),r+24-18*n,14,INK)
+                oval(p-Vector2(0,r+n*10+3),r+21-18*n,9,Color("#699ead"))
+            red = Color("#236d7a") if e.flash==0 else PAPER
+        if e.kind=="lion":
             var mane := GOLD if e.kind=="lion" else Color("#799fbd")
             for i in 13:
                 var root := p+Vector2.from_angle(i*TAU/13)*(r+3)
@@ -278,6 +339,17 @@ func _actors():
                 poly([wing+Vector2(-12*side,15),wing+Vector2(26*side,-28+sin(t*8)*10),wing+Vector2(-15*side,-20)],INK)
         disk(p,r+6,DARK)
         disk(p,r,red if e.kind!="mask" else Color("#214358"))
+        if e.kind=="lion":
+            for side in [-1,1]:
+                var spot := p+Vector2(52*side,27)
+                disk(spot,17,PAPER)
+                disk(spot,13,RED)
+                draw_arc(spot,8,-1,4,12,GOLD,4,true)
+            for i in 7:
+                var b := p+Vector2(-36+12*i,54)
+                var end := b+Vector2(5*sin(t*6+i),24+13*sin(i*0.5))
+                draw_line(b,end,INK,9)
+                draw_line(b,end,PAPER,5)
         if e.kind=="lantern":
             for y in [-38,38]:
                 draw_line(p+Vector2(-26,y),p+Vector2(26,y),INK,9)
@@ -341,6 +413,9 @@ func _water():
         points.append(Vector2(right+35,1300))
         points.append(Vector2(left,1300))
         draw_colored_polygon(points,[Color("#298582"),Color("#176263"),INK][i])
+    for i in range(24):
+        var at := Vector2(left+fposmod(i*111-t*51-mid*0.75,right-left),750+fposmod(i*31,107))
+        draw_line(at,at+Vector2(12+24*sin(i),0),Color("#c6eee596"),2)
     if level.zone==Map.FLOOD:
         var front: float = level.wall
         if front>left-100:

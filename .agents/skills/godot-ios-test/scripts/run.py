@@ -113,8 +113,8 @@ def validate(folder, run, suite, rendered):
         raise RuntimeError("未核对画笺结算")
     if suite in ("river","river_wave"):
         if suite == "river_wave":
-            pictures.extend(["reed","moon"])
-            for marker in ["Reed scroll","Cave scroll","Poem complete"]:
+            pictures.extend(["reed","moon","cloud_scroll","echo","sail"])
+            for marker in ["Reed scroll","Cave scroll","Poem complete","Three echoes","Crystal chain","Return from poem 0","Return from poem 1","Return from poem 2"]:
                 if "PASS " + marker not in log:
                     raise RuntimeError("缺少诗笺 " + marker)
         pictures.extend(RIVER_SHOTS)

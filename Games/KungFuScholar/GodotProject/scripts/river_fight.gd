@@ -12,13 +12,13 @@ func setup(rows: Array):
     counters = 0
     phase_two = false
     for row in rows:
-        var life: int = {"mask":2,"lantern":2,"elite":6,"lion":14}[row[0]]
+        var life: int = {"mask":2,"lantern":2,"elite":6,"lion":14,"gong":9}[row[0]]
         enemies.append({"kind":row[0],"at":Vector2(row[1],row[2]),"home":row[1],"range":row[3],
             "hp":life,"max":life,"face":-1,"phase":"rest","left":0.55,"attacks":0,"hit":-1,"flash":0.0})
 
 func guarded() -> bool:
     for e in enemies:
-        if e.kind in ["lion","elite"] and e.hp>0:
+        if e.kind in ["lion","elite","gong"] and e.hp>0:
             return true
     return false
 
@@ -39,6 +39,8 @@ func send(p: Vector2, face: int, powered: bool):
 
 func _damage(e: Dictionary, amount: int, counter:=false):
     if e.hp<=0:
+        return
+    if e.kind=="gong" and not counter:
         return
     if e.kind=="lion" and e.phase in ["rush","roar"] and not counter:
         return
@@ -61,6 +63,9 @@ func _damage(e: Dictionary, amount: int, counter:=false):
     e.flash = 0.115
     e.hp = maxi(0,e.hp-amount)
     g.impact(e.at+Vector2.UP*65,counter or e.hp==0)
+    if e.kind=="gong":
+        e.phase = "rest"
+        e.left = 0.2
     if e.hp==0:
         g.burst(e.at+Vector2.UP*61,g.JADE,18)
         if e.kind in ["elite","lion"]:
@@ -107,7 +112,7 @@ func _act(e: Dictionary, dt: float):
             g.effects.play("wave")
         _:
             e.face = 1 if dx>0 else -1
-            var rush: bool = e.kind!="lantern" and (e.attacks%2==1 or (phase_two and e.attacks%4==2))
+            var rush: bool = e.kind not in ["lantern","gong"] and (e.attacks%2==1 or (phase_two and e.attacks%4==2))
             e.phase = "aim" if rush else "draw"
             e.left = (0.82 if phase_two else 1.08) if rush else 0.83
             e.attacks += 1
@@ -128,7 +133,7 @@ func tick(dt: float):
             _damage(e,3 if g.strong else 2 if g.dash>0 else 1)
         if e.hp<=0:
             continue
-        if not big and absf(dx)<reach and height>=56 and height<=101 and g.player.velocity.y>0:
+        if not big and e.kind!="gong" and absf(dx)<reach and height>=56 and height<=101 and g.player.velocity.y>0:
             _damage(e,2)
             g.spring(795)
         elif absf(dx)<reach and height>=-89 and height<(108 if big else 62) and e.phase!="open" and e.flash==0:
@@ -144,7 +149,7 @@ func tick(dt: float):
         if ball.team<0:
             if absf(offset.y)<92 and absf(offset.x)<168 and offset.x*g.facing>=-28 and g.fist>0:
                 ball.team = 1
-                ball.dmg = 3
+                ball.dmg = 4 if g.paper&2 else 3
                 ball.vx = -signf(ball.vx)*870
                 ball.life = 2.3
                 counters += 1

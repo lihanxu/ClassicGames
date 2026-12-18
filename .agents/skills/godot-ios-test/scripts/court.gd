@@ -871,6 +871,7 @@ func cave_route():
     if SUITE=="river_wave":
         await leap(794)
         await leap(1095)
+        await pocket(1)
         check(scene.page_count()==2,"Cave scroll")
         await shot("moon")
         await leap(1470)
@@ -907,6 +908,7 @@ func river_run():
         await river_run_to(1120)
         await leap(1290)
         await leap(1620)
+        await pocket(0)
         check(scene.page_count()==1,"Reed scroll")
         await shot("reed")
         await leap(2090,-1,24,-1,"flight")
@@ -954,6 +956,7 @@ func river_run():
     await leap(4480)
     if SUITE=="river_wave":
         await river_run_to(4540)
+        await pocket(2)
         check(scene.page_count()==3, "Poem complete")
     await river_run_to(4610)
     await leap(5010)
@@ -981,3 +984,65 @@ func river_run():
     if not errors:
         await shot("delivered")
         record("Crossing %.2f s, hits %s, falls %s, pages %s"%[scene.elapsed,scene.hits,scene.falls,scene.page_count()])
+
+func pocket(index: int):
+    var origin: int = scene.zone
+    await tick(5)
+    finger(1,"skill",true)
+    await tick(3)
+    finger(1,"skill",false)
+    await tick(8)
+    check(scene.zone==8+index,"Poem entry %d"%index)
+    if errors:
+        return
+    match index:
+        0:
+            await river_run_to(493)
+            await leap(760)
+            await leap(1040)
+            await shot("cloud_scroll")
+            await leap(811)
+            await leap(469)
+            if scene.zone==8:
+                await river_run_to(420,false)
+        1:
+            await shot("echo")
+            for i in 1250:
+                if not scene.fight.guarded():
+                    break
+                for orb in scene.fight.shots:
+                    if orb.team<0 and absf(orb.pos.x-player.position.x)<124:
+                        finger(1,"attack",true)
+                        await tick(2)
+                        finger(1,"attack",false)
+                        break
+                await tick(1)
+            check(scene.fight.counters>=3,"Three echoes")
+            await river_run_to(1420,false)
+        2:
+            await river_run_to(501,false)
+            finger(0,"move_right",true)
+            finger(1,"jump",true)
+            await tick(3)
+            finger(1,"jump",false)
+            await tick(21)
+            var uses := 0
+            for i in 165:
+                if scene.dash_ready and scene.dash<=0 and not player.is_on_floor():
+                    finger(2,"attack",true)
+                    await tick(2)
+                    finger(2,"attack",false)
+                    uses += 1
+                    if uses==3:
+                        shot("sail")
+                if player.position.x>1940:
+                    break
+                await tick(1)
+            finger(0,"move_right",false)
+            record("relay uses %d at %s"%[uses,player.position])
+            await tick(18)
+            check(uses>=4 and player.position.x>1880,"Crystal chain")
+            if not errors:
+                await river_run_to(2300)
+    await tick(6)
+    check(scene.zone==origin and scene.bookmark.is_empty(),"Return from poem %d"%index)

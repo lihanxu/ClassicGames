@@ -59,7 +59,10 @@ var trail: Array = []
 var spent: Dictionary = {}
 var last_safe := Rect2i()
 var land_index := -1
-var entry_time := 0.0
+var bookmark: Dictionary = {}
+var blink := 0.0
+var saved_by_cloud := false
+var wave_grace := 0.0
 
 func _ready():
     $BambooCourt.hide()
@@ -156,7 +159,12 @@ func page_count() -> int:
 
 func _save():
     var stats: Dictionary = profile.data.get("river",{"best":0,"medals":0})
-    if finished:
+    if not bookmark.is_empty():
+        # A poem pocket is optional. Resume from the main route on cold start.
+        stats.elapsed = elapsed
+        stats.hits = hits
+        stats.falls = falls
+    elif finished:
         var previous := float(stats.best)
         stats = {"best":elapsed if previous == 0 else minf(elapsed,previous),"medals":maxi(menu.medals,int(stats.medals))}
     else:
@@ -177,9 +185,11 @@ func _action(a: String):
             menu.chapter.text = "一苇渡江    " + Map.NAMES[zone]
             var abilities := "踏云%s    回澜%s    诗笺 %d/3" % ["已得" if arts&1 else "未得","已得" if arts&2 else "未得",page_count()]
             menu.present("pause","歇脚",abilities,profile.warning if profile.warning else _goal(),
-                [["继续","resume"],["回渡口" if zone in [Map.SKY,Map.CAVE] else "重试本段","back"],["返回首页","home"]])
+                [["继续","resume"],["离开诗境" if bookmark else ("回渡口" if zone in [Map.SKY,Map.CAVE] else "重试本段"),"back"],["返回首页","home"]])
         "back":
-            if zone in [Map.SKY,Map.CAVE]:
+            if bookmark:
+                _leave_poem(false)
+            elif zone in [Map.SKY,Map.CAVE]:
                 enter(Map.FORK)
             else:
                 falls += 1
@@ -246,7 +256,8 @@ func enter(next: int, checkpoint:=0):
         land.append({"body":body,"shape":shape,"x":row[0],"end":row[1],"y":float(row[2]),"base":row[2],
             "type":row[3] if row.size()>3 else "rock","timer":-1.0})
     clock = 0
-    entry_time = elapsed
+    saved_by_cloud = false
+    wave_grace = 1.5 if paper&4 else 0.0
     wall = -130
     wave_started = false
     spent.clear()
@@ -254,7 +265,7 @@ func enter(next: int, checkpoint:=0):
     _stand()
     ui.get_node("CourtTitle").text = Map.NAMES[zone]
     message_left = 0
-    scroll.start_with(["春晓","登鹳雀楼","登鹳雀楼","静夜思","江雪","鹿柴","春晓"][zone])
+    scroll.start_with(["春晓","登鹳雀楼","登鹳雀楼","静夜思","江雪","鹿柴","春晓","","登鹳雀楼","鹿柴","江雪"][zone])
     _save()
     _hud()
 
@@ -277,6 +288,7 @@ func _stand():
     shake = 0
     chain = 0
     land_index = -1
+    blink = 0
     shield = 1.0
     air_step = bool(arts & Map.CLOUD)
     dash_ready = true
@@ -286,7 +298,9 @@ func _stand():
     art.queue_redraw()
 
 func _focus() -> float:
-    var edge := minf(area.width/2.0,span*0.43)
+    if zone==Map.FORK:
+        return clampf(player.position.x, minf(area.width*0.5,span*0.41), maxf(area.width*0.5,area.width-span*0.41))
+    var edge := minf(area.width/2.0,span*0.342)
     return clampf(player.position.x + facing*65,edge,area.width-edge)
 
 func burst(pos: Vector2, color: Color, amount:=8):
@@ -306,6 +320,7 @@ func hurt(direction: int):
     hits += 1
     player.health -= 1
     shield = 1.35
+    blink = 1.35
     chain = 0
     stun = 0.16
     knock = direction * 300.0
@@ -324,6 +339,11 @@ func _retry():
     say("渡灯重燃    再来一次",1)
 
 func _fall():
+    if paper&1 and not bookmark and zone!=Map.FLOOD and not saved_by_cloud:
+        saved_by_cloud = true
+        _stand()
+        say("彩云护送    此段免一次落水",1.3)
+        return
     if zone == Map.FLOOD:
         _retry()
         say("连跳后出拳    甩开墨潮")
@@ -450,7 +470,7 @@ func _movement(dt: float):
                 spring(965)
             break
     player.sprite.flip_h = facing < 0
-    player.sprite.modulate = Color("#ffbc99",0.55) if shield>0 and int(shield*12)%2 and shield<1.34 else Color.WHITE
+    player.sprite.modulate = Color("#ffbc99",0.55) if blink>0 and int(blink*12)%2 else Color.WHITE
     player.sprite.rotation = 0.24*facing if dash>0 else (-0.2*facing if stun>0 else 0.0)
     if fist>0:
         player.sprite.play(&"attack")
@@ -467,9 +487,14 @@ func _gather():
         if spent.get(row[0],0)>clock or not near(row,105):
             continue
         spent[row[0]] = clock+0.8
+        if zone==Map.SAIL:
+            dash = 0
+            player.velocity.y = -165
+            air_step = true
         dash_ready = true
         cooldown = 0
-        player.velocity.y = minf(player.velocity.y,-350)
+        if zone!=Map.SAIL:
+            player.velocity.y = minf(player.velocity.y,-350)
         chain += 1
         best_chain = maxi(chain,best_chain)
         effects.play("charge")
@@ -487,16 +512,6 @@ func _gather():
             player.health = mini(player.health+1,MAX_HP)
             shield = maxf(shield,2.0)
             say("露水成珠    回一心，护身两秒",1.1)
-    for row in area.get("pages",[]):
-        var bit := 1 << int(row[2])
-        if paper&bit or not near(row,82):
-            continue
-        paper |= bit
-        effects.play("bell")
-        burst(Vector2(row[0],row[1]),GOLD,19)
-        say("得诗笺    "+Map.PAGES[row[2]],2.2)
-        player.health = MAX_HP
-        _save()
     var flags: Array = area.get("flags",[])
     if flag<flags.size() and near(flags[flag],109) and player.is_on_floor():
         spawn = Vector2(flags[flag][0],flags[flag][1])
@@ -504,6 +519,36 @@ func _gather():
         effects.play("bell")
         say("渡灯已点亮",0.9)
         _save()
+
+func _poem_at_feet() -> int:
+    for row in area.get("pages",[]):
+        if not (paper & (1<<int(row[2]))) and near(row,96) and player.is_on_floor():
+            return row[2]
+    return -1
+
+func _visit_poem(index: int):
+    _save()
+    bookmark = {"zone":zone,"flag":flag,"pos":player.position,"health":player.health,
+        "enemies":fight.enemies.duplicate(true),"cloud":saved_by_cloud,"slot":index}
+    player.health = MAX_HP
+    enter(Map.CLOUDS+index)
+
+func _leave_poem(won: bool):
+    var back := bookmark
+    bookmark = {}
+    if won:
+        paper |= 1<<int(back.slot)
+    player.health = MAX_HP if won else back.health
+    enter(back.zone,back.flag)
+    saved_by_cloud = back.cloud
+    fight.enemies = back.enemies
+    player.position = back.pos
+    camera.position = Vector2(_focus(),410-clampf(347-player.position.y,0,172))
+    if won:
+        burst(player.position,GOLD,20)
+        say(["彩云护身    每段免一次落水","回声入拳    反弹威力增强","轻舟破浪    墨潮慢来一息"][back.slot],2.5)
+    else:
+        say("已回主路    仍可再试")
 
 func locked(to: int) -> bool:
     if zone == Map.FORK:
@@ -517,6 +562,9 @@ func _doors():
         if locked(gate[2]):
             continue
         effects.play("bell")
+        if bookmark:
+            _leave_poem(true)
+            return
         var leaving := zone
         if leaving==Map.SKY:
             arts |= Map.CLOUD
@@ -536,6 +584,12 @@ func _doors():
 func _goal() -> String:
     var x: float = player.position.x
     match zone:
+        Map.CLOUDS:
+            return "彩云间    先向右登高，再折向左"
+        Map.ECHO:
+            return "猿声谷    反弹金球敲钟 %d / 3" % mini(3,fight.counters) if fight.guarded() else "回声已齐    向右取笺"
+        Map.SAIL:
+            return "万重山    碰风珠，接连出飞拳"
         Map.BANK:
             if x<660:
                 return "渡船被冲走了！向右跑，跳过断岸"
@@ -579,14 +633,39 @@ func _goal() -> String:
 
 func _hud():
     hint.text = message if message_left>0 else _goal()
+    var scroll_id := _poem_at_feet()
+    if scroll_id>=0:
+        hint.text = "点卷轴入诗境    "+Map.PAGES[scroll_id]
     meter.text = "心 %d / 5    露 %d / 8    笺 %d" % [player.health,dew,page_count()]
     var torso := player.get_global_transform_with_canvas()*Vector2(0,-60)-ui.position
-    ui.fade_pad_near(torso.distance_to(ui.pad_center()))
-    ui.fade_skill_near(torso.distance_to(ui.get_node("skill").get_rect().get_center()))
+
+    hint.modulate.a = smoothstep(100.0,186.0,torso.y)
+    var actors := [torso]
+    var transform := get_viewport().canvas_transform
+    for foe in fight.enemies:
+        if foe.hp>0:
+            actors.append(transform*(foe.at-Vector2(0,64))-ui.position)
+    for ball in fight.shots:
+        actors.append(transform*ball.pos-ui.position)
+    var pad_distance := 9999.0
+    for pos in actors:
+        pad_distance = minf(pad_distance,pos.distance_to(ui.pad_center()))
+    ui.fade_pad_near(pad_distance)
+    for key in ["jump","attack","skill"]:
+        var control: Button = ui.get_node(key)
+        var closest := 9999.0
+        for pos in actors:
+            closest = minf(closest,pos.distance_to(control.get_rect().get_center()))
+        control.modulate.a = lerpf(0.16,1,smoothstep(67,157,closest))
+    ui.get_node("skill").icon = TouchControls.SCROLL if scroll_id>=0 or not player.charged else TouchControls.FIST
+    ui.get_node("skill").modulate = Color("#ffdd82") if scroll_id>=0 else Color(1,1,1,ui.get_node("skill").modulate.a)
     art.queue_redraw()
 
 func _physics_process(dt: float):
     if finished or menu.visible or scroll.visible:
+        return
+    if Input.is_action_just_pressed("skill") and _poem_at_feet()>=0:
+        _visit_poem(_poem_at_feet())
         return
     if Input.is_action_just_pressed("skill") and not player.charged:
         ui.hide()
@@ -598,13 +677,16 @@ func _physics_process(dt: float):
     elapsed += dt
     clock += dt
     shield = maxf(0,shield-dt)
+    blink = maxf(0,blink-dt)
     message_left = maxf(0,message_left-dt)
     _tiles(dt)
     _movement(dt)
     if zone==Map.FLOOD:
         wave_started = wave_started or player.position.x>355
-        if wave_started:
-            wall += dt * maxf(225, (player.position.x-wall-780)*1.3)
+        if wave_started and wave_grace>0:
+            wave_grace -= dt
+        elif wave_started:
+            wall += dt * maxf(224, (player.position.x-wall-510)*1.5)
         if player.position.x < wall+40:
             _fall()
             return
@@ -623,6 +705,11 @@ func _physics_process(dt: float):
         t[2] -= dt
     trail = trail.filter(func(t): return t[2]>0)
     camera.position.x = lerpf(camera.position.x,_focus(),minf(1,dt*9))
+    # Only the upper terraces need vertical tracking. Keep takeoff and landing
+    # stable on the low route while reserving space below the hint ribbon.
+    var rise := clampf(347-player.position.y,0,172)
+    var focus_y := lerpf(camera.position.y,410-rise,minf(1,dt*10))
+    camera.position.y = minf(focus_y,player.position.y+145)
     camera.offset = Vector2(sin(clock*77),cos(clock*99))*shake
     shake = maxf(0,shake-65*dt)
     _hud()

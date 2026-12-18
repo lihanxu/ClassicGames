@@ -2,9 +2,9 @@ extends RefCounted
 
 # Islands are [left, right, top, optional material]. All heights refer to feet.
 # Exits are [centre x, top, destination, sign]. Enter by landing under the arch.
-enum { BANK, FORK, SKY, CAVE, RIDGE, BEAST, FLOOD, BOAT }
-const NAMES := ["芦岸", "双铃渡", "云栈", "灯窟", "断峡", "镇水台", "追舟"]
-const TINT := ["fff7de","ffd8b5","caf3ff","5172a0","c1dbdb","ed996e","a097c3"]
+enum { BANK, FORK, SKY, CAVE, RIDGE, BEAST, FLOOD, BOAT, CLOUDS, ECHO, SAIL }
+const NAMES := ["芦岸", "双铃渡", "云栈", "灯窟", "断峡", "镇水台", "追舟","","彩云间","猿声谷","万重山"]
+const TINT := ["fff7de","ffd8b5","caf3ff","5172a0","c1dbdb","ed996e","a097c3","ffffff","ffe1ed","787ca4","c1e6ff"]
 const PAGES := ["朝辞白帝彩云间","两岸猿声啼不住","轻舟已过万重山"]
 const CLOUD := 1
 const WAVE := 2
@@ -65,6 +65,25 @@ static func room(i: int) -> Dictionary:
                 "land": [[-320,1950,622],[442,648,459],[974,1180,459]],
                 "enemies": [["lion",1246,622,0]], "exits": [[1500,622,FLOOD,"渡钟"]],
                 "dew": [[500,393],[595,393],[1035,393],[1128,393]]
+            }
+        CLOUDS:
+            return {
+                "width": 1600, "spawn":[285,665],
+                "land":[[-320,550,665],[648,861,544],[1020,1340,428],[718,908,302,"crack"],[274,560,229]],
+                "exits":[[412,229,BOAT,"彩云间"]]
+            }
+        ECHO:
+            return {
+                "width":1640,"spawn":[385,610],
+                "land":[[-300,1920,610]],"enemies":[["gong",1100,610,0]],
+                "exits":[[1435,610,BOAT,"猿声谷"]]
+            }
+        SAIL:
+            return {
+                "width":2530,"spawn":[243,570],
+                "land":[[-300,560,570],[1920,2800,600]],
+                "orbs":[[853,378],[1140,378],[1427,378],[1714,378]],
+                "exits":[[2300,600,BOAT,"万重山"]]
             }
         _:
             return {

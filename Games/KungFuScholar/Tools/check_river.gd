@@ -45,6 +45,24 @@ func run():
     verify(game.elapsed==start and paused,"Pause freezes")
     game.menu._select(0)
     await step(6)
+    # Optional challenge must be reversible, including a cold start partway in.
+    var before: Vector2 = hero.position
+    game._visit_poem(0)
+    await step(7)
+    var interrupted := Profile.new()
+    interrupted.read(game.profile.file)
+    verify(interrupted.data.has("river") and interrupted.data.river.zone==Route.BANK, "Pocket cannot strand a save")
+    game._action("pause")
+    game.menu._select(1)
+    await step(5)
+    verify(game.zone==Route.BANK and game.paper==0 and hero.position.distance_to(before)<2,"Leave pocket without reward")
+    game._visit_poem(0)
+    game._leave_poem(true)
+    await step(5)
+    verify(game.page_count()==1 and game._poem_at_feet()<0,"First poem award")
+    hero.position.y=820
+    await step(4)
+    verify(game.saved_by_cloud and game.hits==0 and hero.health==5, "One cloud rescue")
     game.enter(Route.FORK)
     verify(game.locked(Route.RIDGE) and not game.locked(Route.SKY) and not game.locked(Route.CAVE),"Branch choice")
     game.arts = Route.CLOUD
@@ -56,6 +74,7 @@ func run():
     await press("attack")
     verify(game.fight.counters==1 and game.fight.shots[0].team==1,"Punch reflects")
     game.arts = 3
+    game.paper = 0
     game.enter(Route.RIDGE,1)
     await step(8)
     verify(hero.position.x==2520 and hero.is_on_floor(),"Ridge flag")
@@ -70,6 +89,12 @@ func run():
         saved.data.river.zone = 99
         verify(not Profile._valid_river(saved.data.river),"Reject missing room")
     game.menu._select(0)
+    reload_current_scene()
+    await scene_changed
+    game = current_scene
+    hero = game.player
+    await step(8)
+    verify(game.zone==Route.RIDGE and game.flag==1 and game.arts==3 and hero.health==4,"Reload restores route")
     game.enter(Route.BEAST)
     await step(10)
     var lion: Dictionary = game.fight.enemies[0]
