@@ -7,7 +7,7 @@ description: "用于《功夫学家》Godot 工程的回归测试、桌面窗口
 
 在 ClassicGames 仓库从根目录运行，脚本自动定位 `Games/KungFuScholar`。真机版可从本机环境变量 `KFS_TEAM_ID` 读取开发团队编号，勿提交个人签名信息。只要求后台无设备检查时仅执行 headless，查看报告目录内的 `dry/report.txt`。
 
-从包含 `GodotProject` 和 `Tools` 的项目根目录运行。下面用 `$RUN` 表示本 Skill 的入口路径，可先执行
+下文命令均从 ClassicGames 仓库或工作树根目录执行。下面用 `$RUN` 表示本 Skill 的入口路径，可先执行
 `RUN=.agents/skills/godot-ios-test/scripts/run.py`。使用 Python 3.9+，默认 Godot 路径为 `/Applications/Godot.app/Contents/MacOS/Godot`，可通过 `GODOT` 指定其他可执行文件。iOS 需要匹配的导出模板与 Xcode，真机还需要现有开发签名。
 
 ## iOS 包检查
@@ -37,7 +37,7 @@ description: "用于《功夫学家》Godot 工程的回归测试、桌面窗口
 
 ## 证据与扩展
 
-读取本次打印的 `Documents/TestReports/<运行编号>_<模式>/report.md`，核对状态与 `capture/report.txt`。只将 PASS 视为自动检查完成。BUILD_ONLY、LAUNCHED 和 LAUNCH_REQUESTED 分别表示仅构建、已启动及已请求启动。截图来自游戏视口，不含系统叠层。检查本次原图中的文字、按钮遮挡、左右边界石台、跳跃标牌和命中反馈。说明未验证的设备、手感和性能，给出绝对路径链接。
+读取本次打印的 `Games/KungFuScholar/Documents/TestReports/<运行编号>_<模式>/report.md`，核对状态与 `capture/report.txt`。只将 PASS 视为自动检查完成。BUILD_ONLY、LAUNCHED 和 LAUNCH_REQUESTED 分别表示仅构建、已启动及已请求启动。截图来自游戏视口，不含系统叠层。检查本次原图中的文字、按钮遮挡、左右边界石台、跳跃标牌和命中反馈。说明未验证的设备、手感和性能，给出绝对路径链接。
 
 失败先看对应日志，不拿旧截图补结果。已启动真机但取回失败时，用 `xcrun devicectl device copy from` 限定本次应用容器的 `Documents/<运行编号>`，复制到新的空目录，避免重复启动。原始日志可能包含本机路径或签名信息，留在本机。
 

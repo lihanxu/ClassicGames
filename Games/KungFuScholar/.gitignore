@@ -1,5 +1,6 @@
 .godot/
 iOS/
+/Playtest/
 Documents/TestReports/
 *.xcarchive/
 *.pck

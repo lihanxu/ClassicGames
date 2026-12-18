@@ -59,6 +59,8 @@ Godot 4.8 横屏动作探索游戏。小砚要赶在墨潮前把信送过江。�
 
 ## 工程
 
+换电脑或开启新会话时，从 [ClassicGames 开发交接](../../HANDOFF.md) 开始。测试命令统一在仓库根目录执行，入口见 [godot-ios-test](../../.agents/skills/godot-ios-test/SKILL.md)。
+
 - [运行、素材与测试说明](GodotProject/README.md)
 - [关卡设计规范 1.0](Documents/GDD/level-design-standard.md) · [竹影三试重制设计](Documents/GDD/bamboo-redesign.md)
 - [正式游戏设计书与制作路线](Documents/GDD/game-design.md)
