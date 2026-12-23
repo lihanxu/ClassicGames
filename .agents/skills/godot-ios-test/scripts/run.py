@@ -113,11 +113,11 @@ def validate(folder, run, suite, rendered):
         raise RuntimeError("未核对画笺结算")
     if suite in ("river","river_wave"):
         if suite == "river_wave":
-            pictures.extend(["reed","moon","cloud_scroll","echo","sail","lantern","high_path"])
-            for marker in ["Freeze ink tide","Reed scroll","Cave scroll","Upper cave lantern","Poem complete","Three echoes","Crystal chain","Return from poem 0","Return from poem 1","Return from poem 2"]:
+            pictures.extend(["reed","moon","cloud_scroll","echo","sail","lantern","high_path","verse","cranes"])
+            for marker in ["Complete missing line","Ride paper cranes","Land by bell","Freeze ink tide","Reed scroll","Cave scroll","Upper cave lantern","Poem complete","Three echoes","Crystal chain","Return from poem 0","Return from poem 1","Return from poem 2"]:
                 if "PASS " + marker not in log:
                     raise RuntimeError("全收集路线缺少检查 " + marker)
-        elif "PASS Lower cave bypass" not in log or "PASS Jump above tide pearl" not in log:
+        elif "PASS Skip verse path" not in log or "PASS Lower cave bypass" not in log or "PASS Jump above tide pearl" not in log:
             raise RuntimeError("未验证灯窟下层或追舟高跳")
         pictures.extend(RIVER_SHOTS)
         for marker in RIVER_MARKERS:

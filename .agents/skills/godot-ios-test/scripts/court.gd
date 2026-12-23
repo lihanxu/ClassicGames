@@ -865,10 +865,29 @@ func sky_route():
     await river_run_to(2180)
     await leap(2970)
     await shot("cloud")
-    await river_run_to(3050)
-    await leap(3470,-1,24)
-    await river_run_to(3540)
-    await leap(3860)
+    if SUITE=="river_wave":
+        await leap(2670)
+        await leap(2340)
+        await shot("verse")
+        await leap(2010)
+        check(scene.verse_step==3,"Complete missing line")
+        finger(1,"attack",true)
+        await tick(3)
+        finger(1,"attack",false)
+        await tick(37)
+        check(scene.sailing,"Ride paper cranes")
+        await shot("cranes")
+        for i in 155:
+            if not scene.sailing and player.is_on_floor():
+                break
+            await tick(1)
+        check(player.position.x>3900 and player.is_on_floor(),"Land by bell")
+    else:
+        check(scene.verse_step==0,"Skip verse path")
+        await river_run_to(3050)
+        await leap(3470,-1,24)
+        await river_run_to(3540)
+        await leap(3860)
     await river_run_to(4040)
     check(scene.zone==1 and (scene.arts&1)!=0,"Cloud step")
 

@@ -143,6 +143,20 @@ func _island(p: Dictionary):
     if p.end>=level.area.width:
         w = level.area.width+550-x
     var base := Vector2(x,y)
+    if p.type=="verse":
+        var lit: bool = p.verse<level.verse_step
+        var focus: bool = p.verse==level.verse_step
+        var ink := MINT if lit else (GOLD if focus else PAPER)
+        var midpt := base+Vector2(w/2,26)
+        poly([base,base+Vector2(w,0),base+Vector2(w-22,53),base+Vector2(22,53)],INK)
+        draw_line(base,base+Vector2(w,0),ink,7)
+        for side in [-1,1]:
+            disk(midpt+Vector2(68*side,0),6,ink)
+        label(midpt,Map.LINE[p.verse],31,ink)
+        if focus:
+            var mark := midpt-Vector2(0,62+sin(t*5)*5)
+            path([mark+Vector2(-11,-9),mark,mark+Vector2(11,-9)],GOLD,5)
+        return
     if p.type=="boat":
         poly([base-Vector2(19,14),base+Vector2(913,-14),base+Vector2(837,134),base+Vector2(130,134)],Color("#733322"))
         for i in 4:
@@ -324,6 +338,11 @@ func _actors():
                     var a := s+Vector2(e.face*i*54,-19)
                     path([a+Vector2(-10*e.face,-10),a,a+Vector2(-10*e.face,10)],PAPER,4)
         var p := s-Vector2(0,r+13+sin(t*5+e.home)*4)
+        if e.phase=="crouch":
+            p.y += 11
+            var tip := s+Vector2(165*e.face,-12)
+            draw_line(s-Vector2(0,12),tip,RED,9)
+            path([tip+Vector2(-18*e.face,-11),tip,tip+Vector2(-18*e.face,11)],GOLD,6)
         if e.kind=="lantern":
             p.y -= 10
         if e.kind=="gong":
@@ -422,6 +441,14 @@ func _actors():
     var hero: Vector2 = level.player.position
     if level.land_index>=0 and level.player.is_on_floor():
         oval(hero,48,7,Color("#14222970"))
+    if level.sailing:
+        for i in 5:
+            var q := hero+Vector2(-138-i*110,-44+sin(t*6+i)*40)
+            var wing := 24.0+16*sin(t*11+i)
+            poly([q-Vector2(40,4),q+Vector2(31,-9),q+Vector2(0,8)],PAPER)
+            poly([q-Vector2(25,0),q-Vector2(33,wing),q+Vector2(8,-4)],GOLD)
+            poly([q-Vector2(20,0),q+Vector2(-8,wing*0.65),q+Vector2(9,1)],PAPER)
+            draw_line(q,q+Vector2(-94,9),Color(MINT,0.65),4)
     if level.fist>0:
         var a := 0.0 if level.facing==1 else PI
         draw_arc(hero-Vector2(0,64),106,a-0.9,a+0.9,21,GOLD if level.strong else MINT,9,true)

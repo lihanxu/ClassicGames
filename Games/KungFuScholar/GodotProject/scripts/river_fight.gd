@@ -19,7 +19,7 @@ func setup(rows: Array):
     for row in rows:
         var life: int = {"mask":2,"lantern":2,"elite":6,"lion":14,"gong":9}[row[0]]
         enemies.append({"kind":row[0],"at":Vector2(row[1],row[2]),"home":row[1],"range":row[3],
-            "hp":life,"max":life,"face":-1,"phase":"rest","left":0.55,"attacks":0,"hit":-1,"flash":0.0})
+            "ambush":row.size()>4 and row[4]=="ambush","hp":life,"max":life,"face":-1,"phase":"rest","left":0.55,"attacks":0,"hit":-1,"flash":0.0})
 
 func guarded() -> bool:
     for e in enemies:
@@ -85,11 +85,40 @@ func _damage(e: Dictionary, amount: int, counter:=false):
 func wave_radius(e: Dictionary) -> float:
     return maxf(0, (e.wave_time-e.left)*SURGE_SPEED)
 
+func _ambush(e: Dictionary, dx: float, dt: float):
+    # Lock direction on sight, commit to one short rush, then retreat.
+    e.left -= dt
+    if e.flash>0:
+        e.phase = "retreat"
+        e.left = 0.65
+        e.at.x += e.get("recoil",0.0)*dt*6
+    elif e.phase=="rest" and absf(dx)<315 and absf(g.player.position.y-e.at.y)<170:
+        e.face = 1 if dx>0 else -1
+        e.phase = "crouch"
+        e.left = 0.58
+        g.effects.play("warning")
+    elif e.phase=="crouch" and e.left<=0:
+        e.phase = "lunge"
+        e.left = 0.31
+    elif e.phase=="lunge":
+        e.at.x += e.face*540*dt
+        if e.left<=0:
+            e.phase = "retreat"
+            e.left = 1.35
+    elif e.phase=="retreat":
+        e.at.x = move_toward(e.at.x,e.home,150*dt)
+        if e.left<=0:
+            e.phase = "rest"
+    e.at.x = clampf(e.at.x,e.home-205,e.home+110)
+
 func _act(e: Dictionary, dt: float):
     var p: Vector2 = g.player.position
     var dx: float = p.x-e.at.x
     var boss: bool = e.kind=="lion"
     e.flash = maxf(0,e.flash-dt)
+    if e.kind=="mask" and e.ambush:
+        _ambush(e,dx,dt)
+        return
     if e.kind=="mask":
         var recoil: float = e.get("recoil",0.0)
         e.at.x = e.home + sin(g.clock*1.9)*e.range + recoil
