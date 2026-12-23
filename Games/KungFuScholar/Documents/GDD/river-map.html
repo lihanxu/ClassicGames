@@ -45,11 +45,15 @@ footer{margin-top:14px}
 <div class="row"><button id="prev">← 上一处</button><small id="index"></small><button id="next">下一处 →</button></div></div>
 <aside aria-live="polite"><strong id="region"></strong><h2 id="title"></h2><p id="goal"></p><div id="tip"></div></aside>
 </section>
-<footer><small>配图来自 iPhone 17 模拟器，诗台和纸鹤为构建 142，地波和定潮为 141，其余为早期路线。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
+<footer><small>配图来自 iPhone 17 模拟器，急信、回信、战绩和诗卷为构建 143，诗台和纸鹤为 142，地波和定潮为 141，其余为早期路线。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id)
 const guide={
+ dispatch:["急信","替等船的人送信","读过小砚的急信后，点启程。","续玩和通关后再渡会直接出发。"],
+ lights:["渡灯","看江陵亮灯","追上船，信交给船家后，点查看战绩。","读信不计时。"],
+ album:["诗卷","集齐四句","从战绩打开诗卷。三处诗境加上云栈折返，能补全《早发白帝城》。","图示为集齐后的完璧印，诗句可以分多局收集。"],
+ clues:["缺句","找下一条支路","从战绩或暂停后的行囊打开诗卷，按缺句旁的地名和动作提示探索。","图示为初次直通的空卷。重玩时已经得到的句子会保留。"],
  bank:["芦岸","找到第一处断岸","沿着金色露珠向右起跳。踩中面具头顶能把自己弹向下一块台面。","每八滴露水补一心，并提供两秒保护。"],
  cloud_scroll:["彩云间","向山顶折返","从芦岸跳上画笺高台。落稳后点卷轴，进入第一处诗境。先向右登高，趁断台还没塌向左跳。","彩云护身能在每段普通路线免一次落水损失。"],
  flight:["飞拳","把拳头当作脚步","第一次大缺口前起跳，角色仍在空中时点拳头。飞拳沿面朝的方向横移，结束后可以继续调整方向。","脚下的青弧表示还能飞拳。"],
@@ -70,7 +74,7 @@ const guide={
  tide:["定潮","高飞还是借风","踩鼓登上高台后，按住跳跃再补一次跳接飞拳，直接飞过风珠。也可以只跳一次，等落到风珠上再出拳。","头顶短线变红表示墨潮靠近。碰珠可让墨潮停下 0.88 秒，短线变青，单次追逐只触发一次。"],
  delivered:["轻舟","把信交到对岸","送信、集齐三笺、无伤无重试分别可获一枚金印。首页保留最佳成绩。","再玩一次，试试用另一种取铃顺序抵达山顶。"]
 }
-let water=false,all=true,verse=true,current="bank",route=[]
+let water=false,all=true,verse=true,current="dispatch",route=[]
 function show(id){
  current=id
  const i=route.indexOf(id), [label,title,goal,tip]=guide[id]
@@ -79,13 +83,13 @@ function show(id){
  $("region").textContent=label
  $("title").textContent=title
  $("goal").textContent=goal
- $("tip").textContent=tip
+ $("tip").textContent=id==="clues"?(all?"图为空卷示例。这条路线能收三句，第二句需要折返踏诗。":verse?"图为空卷示例。这条路线能收到第二句，另三句藏在诗境。":tip):tip
  $("pic").alt=label+" · "+title
  $("large").href=$("pic").src="screens/river/"+(id==="delivered"&&!all?"direct":id)+".jpg"
 }
 function build(){
  const sky=verse?["drum","verse","cranes"]:["drum","cloud"],wave=all?["cave","echo","elite"]:["cave","elite"]
- route=["bank",...(all?["cloud_scroll"]:[]),"flight","fork",...(water?[...wave,...sky]:[...sky,...wave]),"relay",...(all?["sail"]:[]),"lion","surge","lion_rush","flood","tide","delivered"]
+ route=["dispatch","bank",...(all?["cloud_scroll"]:[]),"flight","fork",...(water?[...wave,...sky]:[...sky,...wave]),"relay",...(all?["sail"]:[]),"lion","surge","lion_rush","flood","tide","lights","delivered",all&&verse?"album":"clues"]
  $("stops").replaceChildren()
  route.forEach((id,i)=>{
    const b=document.createElement("button")
