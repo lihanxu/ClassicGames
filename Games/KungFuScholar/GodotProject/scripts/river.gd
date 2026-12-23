@@ -27,6 +27,8 @@ var dew := 0
 var taken: Array = []
 var falls := 0
 var hits := 0
+var verse_step := 0
+var sailing := false
 var chain := 0
 var best_chain := 0
 var elapsed := 0.0
@@ -261,7 +263,7 @@ func enter(next: int, checkpoint:=0):
         body.position = Vector2((row[0]+row[1])*0.5,row[2]+12)
         add_child(body)
         land.append({"body":body,"shape":shape,"x":row[0],"end":row[1],"y":float(row[2]),"base":row[2],
-            "type":row[3] if row.size()>3 else "rock","timer":-1.0})
+            "verse":row[4] if row.size()>4 else -1,"type":row[3] if row.size()>3 else "rock","timer":-1.0})
     clock = 0
     saved_by_cloud = false
     wave_grace = 1.5 if paper&4 else 0.0
@@ -279,6 +281,8 @@ func enter(next: int, checkpoint:=0):
     _hud()
 
 func _stand():
+    verse_step = 0
+    sailing = false
     player.position = spawn
     player.velocity = Vector2.ZERO
     rising_jump = false
@@ -422,6 +426,19 @@ func spring(speed: float):
     burst(player.position,JADE,12)
     effects.play("jump")
 
+func _read_stone(index: int):
+    if index!=verse_step:
+        if index>verse_step:
+            say("先踏「%s」"%Map.LINE[verse_step],1.0)
+        return
+    verse_step += 1
+    effects.play("bell")
+    burst(player.position,GOLD,14)
+    if verse_step==Map.LINE.size():
+        say("千里江陵一日还    点拳乘风",3.0)
+    else:
+        say("再向左跳    寻「%s」"%Map.LINE[verse_step],1.3)
+
 func _movement(dt: float):
     var ground: bool = player.is_on_floor() and player.velocity.y >= 0
     if ground:
@@ -434,7 +451,24 @@ func _movement(dt: float):
     cooldown = maxf(0,cooldown-dt)
     fist = maxf(0,fist-dt)
     dash = maxf(0,dash-dt)
+    if sailing and player.position.x>=3950:
+        sailing = false
+        dash = 0
+        shield = maxf(shield,1.35)
+        burst(player.position,JADE,16)
     var axis := Input.get_axis("move_left","move_right")
+    var on_last_stone: bool = land_index>=0 and land[land_index].verse==Map.LINE.size()-1
+    if ground and verse_step==Map.LINE.size() and on_last_stone and punch_buffer>0:
+        sailing = true
+        swing += 1
+        strong = false
+        facing = 1
+        dash = 2.0
+        dash_ready = false
+        jump_left = 0
+        punch_buffer = 0
+        effects.play("wave")
+        say("千里江陵一日还",1.45)
     if axis != 0 and dash == 0 and stun == 0:
         facing = int(signf(axis))
     if jump_left > 0 and (ground or grace>0 or air_step) and stun == 0 and dash == 0:
@@ -474,7 +508,9 @@ func _movement(dt: float):
         player.velocity.y = maxf(player.velocity.y, -550)
         rising_jump = false
     if dash>0:
-        player.velocity = Vector2(1240*facing,0)
+        player.velocity = Vector2(1240*facing,-48 if sailing else 0)
+        if sailing:
+            fist = 0.12
         trail.append([player.position,facing,0.18])
     else:
         player.velocity.x = knock * stun/0.16 if stun>0 else RUN * axis
@@ -494,6 +530,8 @@ func _movement(dt: float):
             land_index = i
             if p.type=="crack" and p.timer<0:
                 p.timer = 0.0
+            if p.type=="verse" and not ground:
+                _read_stone(p.verse)
             if p.type=="drum":
                 spring(965)
             break
@@ -651,6 +689,10 @@ func _goal() -> String:
                 return "向左进云栈    踩鼓登高"
             return "往左学二段跳    往右学气刃"
         Map.SKY:
+            if land_index>=0 and land[land_index].verse>=0:
+                return "点拳乘风过云栈" if verse_step==3 else "依次踏亮    千里 · 江陵 · 一日还"
+            if x>2820 and x<3110:
+                return "向右过桥    回跳左上方寻诗"
             if x<1140 or (x>2190 and x<2800):
                 return "落在红鼓上    借力弹上云栈"
             if x>3770:
