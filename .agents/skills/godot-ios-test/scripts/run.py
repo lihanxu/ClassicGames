@@ -36,8 +36,8 @@ REQUIRED = {"trial": ["Entry", "Privacy access", "Embedded licenses", "Guide clo
                          "Tap before landing", "Buffered jump", "Single buffered jump", "On post", "Off post", "Ledge jump"]}
 
 
-RIVER_SHOTS = ["river_title","bank","flight","fork","drum","cloud","cave","elite","relay","lion","lion_rush","flood","delivered"]
-RIVER_MARKERS = ["River entry","Clear long gap","Fork reached","Cloud gate","Cloud step","Cave gate","Defeat elite","Wave fist","Double jump gate","Wind relay","Guardian stage","Defeat lion","Second style","Flood stage","Delivered letter"]
+RIVER_SHOTS = ["river_title","bank","flight","fork","drum","cloud","cave","elite","relay","lion","lion_rush","surge","flood","tide","delivered"]
+RIVER_MARKERS = ["River entry","Clear long gap","Fork reached","Cloud gate","Cloud step","Cave gate","Defeat elite","Wave fist","Double jump gate","Wind relay","Guardian stage","Defeat lion","Second style","Clear ground wave","Flood stage","Delivered letter"]
 
 
 def arguments():
@@ -114,11 +114,11 @@ def validate(folder, run, suite, rendered):
     if suite in ("river","river_wave"):
         if suite == "river_wave":
             pictures.extend(["reed","moon","cloud_scroll","echo","sail","lantern","high_path"])
-            for marker in ["Reed scroll","Cave scroll","Upper cave lantern","Poem complete","Three echoes","Crystal chain","Return from poem 0","Return from poem 1","Return from poem 2"]:
+            for marker in ["Freeze ink tide","Reed scroll","Cave scroll","Upper cave lantern","Poem complete","Three echoes","Crystal chain","Return from poem 0","Return from poem 1","Return from poem 2"]:
                 if "PASS " + marker not in log:
-                    raise RuntimeError("缺少诗笺 " + marker)
-        elif "PASS Lower cave bypass" not in log:
-            raise RuntimeError("未验证灯窟下层")
+                    raise RuntimeError("全收集路线缺少检查 " + marker)
+        elif "PASS Lower cave bypass" not in log or "PASS Jump above tide pearl" not in log:
+            raise RuntimeError("未验证灯窟下层或追舟高跳")
         pictures.extend(RIVER_SHOTS)
         for marker in RIVER_MARKERS:
             if "PASS " + marker not in log:

@@ -299,6 +299,20 @@ func _actors():
         var r := 68.0 if large else 40.0
         if large:
             oval(s,r+10,10,Color("#12152766"))
+            if e.phase=="roar":
+                var charge: float = e.left/level.fight.ROAR_TIME
+                for side in [-1,1]:
+                    var tip := s+Vector2(side*(88+charge*360),-12)
+                    path([tip+Vector2(18*side,-18),tip,tip+Vector2(18*side,12)],GOLD,7)
+                ring(s-Vector2(0,80),82+charge*95,GOLD,6)
+            elif e.phase=="surge":
+                for side in [-1,1]:
+                    var crest := s+Vector2(side*level.fight.wave_radius(e),0)
+                    var h: float = level.fight.SURGE_HEIGHT
+                    poly([crest+Vector2(-side*113,-4),crest+Vector2(-side*39,-28),
+                        crest+Vector2(side*8,-h),crest+Vector2(side*31,-4)],RED)
+                    path([crest+Vector2(-side*102,-6),crest+Vector2(-side*36,-31),
+                        crest+Vector2(side*8,-h),crest+Vector2(side*26,-39)],GOLD,7)
             if e.phase=="aim":
                 var end: float = (1460 if e.face==1 else 160) if e.kind=="lion" else (e.home+191 if e.face==1 else e.home-440)
                 draw_line(s-Vector2(0,19),Vector2(end,s.y-19),Color("#cf3117d2"),33)
@@ -439,7 +453,22 @@ func _water():
         var front: float = level.wall
         if front>left-100:
             draw_rect(Rect2(left-180,-180,front-left+180,1290),DARK)
-            for i in 20:
-                var p := Vector2(front-38+18*sin(t*6+i),40*i)
-                disk(p,75,DARK)
-                draw_arc(p,63,-1.2,1.22,17,Color("#af87b9"),6,true)
+            var frozen: bool = level.wave_grace>0
+            var rim := MINT if frozen else (RED if level.tide_close else Color("#af87b9"))
+            for i in range(-6,22):
+                var p := Vector2(front-35+10*sin(t*6+i),40*i)
+                disk(p,70,DARK)
+                draw_arc(p,65,-1.2,1.22,17,rim,6,true)
+            for i in 34:
+                var drift := fposmod(i*83-t*195,910)
+                var drop := Vector2(front+14+sin(i*31+t*5)*33,drift-100)
+                draw_line(drop,drop+Vector2(-13,19),rim,3)
+            # Show the remaining lead even when the wall has left the viewport.
+            if level.wave_started:
+                var feet: Vector2 = level.player.position
+                var lead := clampf((feet.x-front-40)/510,0,1)
+                var origin := feet-Vector2(55,149)
+                draw_line(origin,origin+Vector2(110,0),INK,12)
+                draw_line(origin,origin+Vector2(110*lead,0),MINT if frozen else (RED if level.tide_close else GOLD),7)
+                if level.tide_close:
+                    path([origin+Vector2(-8,-8),origin+Vector2(-16,0),origin+Vector2(-8,8)],PAPER,4)

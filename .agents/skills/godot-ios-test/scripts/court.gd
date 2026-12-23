@@ -788,7 +788,7 @@ func leap(x: int, extra:=-1, thrust:=-1, boost:=-1, photo:=""):
             finger(2,"attack",true)
         if (thrust>=0 and i==thrust+3) or (boost>=0 and i==boost+3):
             finger(2,"attack",false)
-        if i==29 and not photo.is_empty():
+        if i==(60 if photo=="tide" else 29) and not photo.is_empty():
             shot(photo)
         if direction*(x-player.position.x)<4:
             finger(0,key,false)
@@ -805,6 +805,7 @@ func duel():
     var left_hand := ""
     var portrait := false
     var second := false
+    var wave_seen := false
     var boss: bool = scene.zone==5
     for i in 1700:
         if not scene.fight.guarded():
@@ -824,7 +825,14 @@ func duel():
         finger(1,"attack",false)
         if player.velocity.y >= -480:
             finger(2,"jump",false)
-        if foe.phase=="aim" and foe.left<0.26 and player.is_on_floor():
+        if foe.phase=="surge" and not wave_seen:
+            if scene.fight.wave_radius(foe)>150:
+                shot("surge")
+                wave_seen = true
+        var jump_wave: bool = foe.phase=="surge" and absf(dx)-scene.fight.wave_radius(foe)<210 and absf(dx)>scene.fight.wave_radius(foe)
+        if foe.phase=="roar" and foe.left<0.20 and absf(dx)<400:
+            jump_wave = true
+        if (jump_wave or (foe.phase=="aim" and foe.left<0.26)) and player.is_on_floor():
             finger(2,"jump",true)
         elif player.is_on_floor() and i%13==0:
             finger(1,"attack",true)
@@ -841,6 +849,8 @@ func duel():
     finger(2,"jump",false)
     await tick(9)
     record("duel @%d %s hp%d falls%d reflected%d"%[scene.zone,player.position,player.health,scene.falls,scene.fight.counters])
+    if boss:
+        check(wave_seen and not scene.fight.surge_hit,"Clear ground wave")
     check(not scene.fight.guarded(),"Defeat lion" if boss else "Defeat elite")
 
 func sky_route():
@@ -983,7 +993,12 @@ func river_run():
     await river_run_to(2120)
     await leap(2960)
     await river_run_to(3130)
-    await leap(3785,27,51)
+    if SUITE=="river_wave":
+        await leap(3785,-1,57,-1,"tide")
+        check(scene.tide_braked,"Freeze ink tide")
+    else:
+        await leap(3785,27,51,-1,"tide")
+        check(not scene.tide_braked,"Jump above tide pearl")
     await leap(4250,25)
     await river_run_to(4500)
     check(scene.finished and scene.menu.mode=="won","Delivered letter")

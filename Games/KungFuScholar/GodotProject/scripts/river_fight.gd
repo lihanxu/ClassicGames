@@ -5,12 +5,17 @@ var enemies: Array = []
 var shots: Array = []
 var counters := 0
 var phase_two := false
+const SURGE_SPEED := 1060.0
+const SURGE_HEIGHT := 66.0
+const ROAR_TIME := 1.05
+var surge_hit := false
 
 func setup(rows: Array):
     enemies = []
     shots = []
     counters = 0
     phase_two = false
+    surge_hit = false
     for row in rows:
         var life: int = {"mask":2,"lantern":2,"elite":6,"lion":14,"gong":9}[row[0]]
         enemies.append({"kind":row[0],"at":Vector2(row[1],row[2]),"home":row[1],"range":row[3],
@@ -31,7 +36,8 @@ func tip() -> String:
             "aim": return "红线冲撞    起跳越过它"
             "rush": return "跃过狮头，转身追击"
             "open": return "露出破绽！快出拳"
-            "roar": return "二式    飞扑后再防回身冲撞"
+            "roar": return "地波将至    跳上石台或等金圈收拢再跳"
+            "surge": return "越过地波    当心接下来的连扑"
     return "敲响渡钟    奔向右岸" if not guarded() else "出拳反弹金球    红线要跳"
 
 func send(p: Vector2, face: int, powered: bool):
@@ -42,7 +48,7 @@ func _damage(e: Dictionary, amount: int, counter:=false):
         return
     if e.kind=="gong" and not counter:
         return
-    if e.kind=="lion" and e.phase in ["rush","roar"] and not counter:
+    if e.kind=="lion" and e.phase in ["rush","roar","surge"] and not counter:
         return
     if e.kind in ["elite","lion"] and not counter and e.phase not in ["open","rest"]:
         if amount<3:
@@ -53,7 +59,7 @@ func _damage(e: Dictionary, amount: int, counter:=false):
         amount = e.hp-7
         phase_two = true
         e.phase = "roar"
-        e.left = 1.05
+        e.left = ROAR_TIME
         e.attacks = 1
         shots.clear()
         g.effects.play("warning")
@@ -76,6 +82,9 @@ func _damage(e: Dictionary, amount: int, counter:=false):
             g.say("渡钟重鸣！向右追舟" if e.kind=="lion" else "镇灯将已退    水铃门开",1.1)
             g.player.health = 5
 
+func wave_radius(e: Dictionary) -> float:
+    return maxf(0, (e.wave_time-e.left)*SURGE_SPEED)
+
 func _act(e: Dictionary, dt: float):
     var p: Vector2 = g.player.position
     var dx: float = p.x-e.at.x
@@ -90,6 +99,14 @@ func _act(e: Dictionary, dt: float):
     if e.phase=="rest" and absf(dx)>850 and not boss:
         return
     e.left -= dt
+    if e.phase=="surge":
+        if not surge_hit and absf(absf(dx)-wave_radius(e))<46 and p.y>e.at.y-SURGE_HEIGHT:
+            surge_hit = true
+            g.hurt(1 if dx>=0 else -1)
+        if e.left<=0:
+            e.phase = "rest"
+            e.left = 0.36
+        return
     if e.phase=="rush":
         var low: float = 160 if boss else e.home-440
         var high: float = 1460 if boss else e.home+191
@@ -102,6 +119,13 @@ func _act(e: Dictionary, dt: float):
     if e.left>0:
         return
     match e.phase:
+        "roar":
+            e.phase = "surge"
+            e.wave_time = maxf(e.at.x,g.area.width-e.at.x)/SURGE_SPEED
+            e.left = e.wave_time
+            g.shake = 7
+            g.burst(e.at,g.GOLD,18)
+            g.effects.play("wave")
         "draw":
             shots.append({"pos":e.at-Vector2(0,62),"vx":e.face*(425 if phase_two else 335),"team":-1,"life":3.8,"dmg":1,"source":e})
             e.phase = "watch"
