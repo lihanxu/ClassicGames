@@ -136,8 +136,40 @@ func run():
     var lion: Dictionary = game.fight.enemies[0]
     game.fight._damage(lion,99,true)
     verify(game.fight.phase_two and lion.hp==7 and game.fight.guarded(),"Mandatory second style")
+    game.shield = 0
+    var before_wave: int = hero.health
+    await step(48)
+    verify(lion.phase=="roar" and hero.health==before_wave,"Roar telegraphs before damage")
+    await step(85)
+    verify(game.fight.surge_hit and hero.health==before_wave-1,"Ground wave hits once")
     game.enter(Route.FLOOD)
     await step(10)
+    verify(not game.fight.surge_hit and not game.wave_started,"Encounter reset")
+    var wall_start: float = game.wall
+    await step(40)
+    verify(game.wall==wall_start,"Wait safely before chase")
+    hero.position = Vector2(3500,337)
+    game._gather()
+    verify(game.tide_braked and game.wave_grace>0.8,"Wind pearl buys time")
+    var before_freeze: float = game.wall
+    await step(8)
+    verify(game.wall==before_freeze and game.wave_grace<0.88,"Wave stops but timer runs")
+    game.spent.clear()
+    game.wave_grace = 0
+    game._gather()
+    verify(game.wave_grace==0,"No repeat tide freeze")
+    game.enter(Route.FLOOD)
+    await step(10)
+    verify(not game.tide_braked and not game.tide_close,"Chase retry clears warning")
+    game.wall = hero.position.x-230
+    await step(2)
+    verify(game.tide_close,"Warn before contact")
+    game.wall = hero.position.x-325
+    await step(2)
+    verify(game.tide_close,"Avoid warning flicker")
+    game.wall = hero.position.x-450
+    await step(2)
+    verify(not game.tide_close,"Clear warning after escape")
     game.wall = hero.position.x
     await step(6)
     verify(game.zone==Route.FLOOD and game.falls==2 and not game.wave_started,"Flood local retry")

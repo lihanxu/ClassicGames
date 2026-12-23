@@ -33,6 +33,8 @@ var elapsed := 0.0
 var clock := 0.0
 var wall := -130.0
 var wave_started := false
+var tide_braked := false
+var tide_close := false
 var spawn := Vector2.ZERO
 var span := 1280.0
 var facing := 1
@@ -265,6 +267,8 @@ func enter(next: int, checkpoint:=0):
     wave_grace = 1.5 if paper&4 else 0.0
     wall = -130
     wave_started = false
+    tide_braked = false
+    tide_close = false
     spent.clear()
     fight.setup(area.get("enemies",[]))
     _stand()
@@ -534,7 +538,12 @@ func _gather():
         best_chain = maxi(chain,best_chain)
         effects.play("charge")
         burst(Vector2(row[0],row[1]),JADE,16)
-        say("借风！可再次飞拳",0.75)
+        if zone==Map.FLOOD and not tide_braked:
+            tide_braked = true
+            wave_grace += 0.88
+            say("风珠定潮！再出拳冲向舟头",1.1)
+        else:
+            say("借风！可再次飞拳",0.75)
     for d in area.get("dew",[]):
         var key := "%d-%d" % [zone,d[0]]
         if key in taken or not near(d,78):
@@ -652,6 +661,8 @@ func _goal() -> String:
                 return "连跳走上层取明灯    失手可走下层"
             if x<1460:
                 return "迎着灯弹按拳反打，也能跳过"
+            if x<2240:
+                return "下路迎击灯弹    上路跳过面具"
             if fight.guarded():
                 return "镇灯将    反弹金球，跳过冲撞"
             return "水铃已开    右行取回澜"
@@ -666,6 +677,16 @@ func _goal() -> String:
         Map.BEAST:
             return fight.tip()
         _:
+            if not wave_started:
+                return "起跑后墨潮追来    看准碎台再出发"
+            if tide_close:
+                return "墨潮近身！向右飞拳"
+            if x>3980:
+                return "轻舟在前    跑向船帆"
+            if x>2700:
+                return "高跳越过    或下落碰风珠定潮"
+            if x>1650:
+                return "踏红鼓借力    越过浪头"
             return "墨潮来了！向右跑，别停下"
 
 func _hud():
@@ -734,7 +755,13 @@ func _physics_process(dt: float):
             wave_grace -= dt
         elif wave_started:
             wall += dt * maxf(224, (player.position.x-wall-510)*1.5)
-        if player.position.x < wall+40:
+        var gap := player.position.x-wall-40
+        if gap<235 and not tide_close:
+            tide_close = true
+            effects.play("warning")
+        elif gap>335:
+            tide_close = false
+        if gap<0:
             _fall()
             return
     if player.position.y > 794:

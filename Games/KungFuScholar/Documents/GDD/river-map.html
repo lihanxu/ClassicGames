@@ -45,7 +45,7 @@ footer{margin-top:14px}
 <div class="row"><button id="prev">← 上一处</button><small id="index"></small><button id="next">下一处 →</button></div></div>
 <aside aria-live="polite"><strong id="region"></strong><h2 id="title"></h2><p id="goal"></p><div id="tip"></div></aside>
 </section>
-<footer><small>旧路线配图来自 1.2.0 的 iPhone 17 模拟器实测。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
+<footer><small>配图来自 iPhone 17 模拟器，地波和定潮为 1.4.0（141），早期路线为 1.2.0。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id)
@@ -62,8 +62,10 @@ const guide={
  relay:["断峡","让飞拳接力","从渡口高门进入断峡。用二段跳登上陡崖，连续起跳离开裂纹石。碰到青色风珠，就能再飞一次。","休息石有渡灯，点亮后失误从这里继续。"],
  sail:["万重山","五次飞拳不落地","从断峡的弹鼓起跳，在高处的画笺旁点卷轴。瞄准四颗风珠，保持方向，每次重新亮起青弧就按拳。","拿到此笺后，追舟时墨潮会晚 1.5 秒起动。"],
  lion:["镇水台","迎击镇水狮","面对狮子打回金球。收势时可以连出气刃。平地或上层平台都能换位。","补诗可以蓄力，下一拳有破甲效果。"],
+ surge:["地波","先看金圈，再看波峰","金圈缩到狮子脚下时会震出两道地波。近身时提早跳，离得远就等波峰靠近，或登上石台。","避开后先看红线方向，准备迎接两次冲撞。"],
  lion_rush:["二式","防它回头","体力减半后，镇水狮会连续扑击。看到红线再跳，落地先找对手的位置。","在空中用飞拳可穿过冲撞，回头再追击。"],
  flood:["追舟","把三种动作连起来","踏上裂纹台就跳，踩红鼓借力，最后从高台飞往远岸。错过船会从追逐起点再试。","追逐从离开出生台附近开始。失败无需重打镇水狮。"],
+ tide:["定潮","高飞还是借风","踩鼓登上高台后，按住跳跃再补一次跳接飞拳，直接飞过风珠。也可以只跳一次，等落到风珠上再出拳。","头顶短线变红表示墨潮靠近。碰珠可让墨潮停下 0.88 秒，短线变青，单次追逐只触发一次。"],
  delivered:["轻舟","把信交到对岸","送信、集齐三笺、无伤无重试分别可获一枚金印。首页保留最佳成绩。","再玩一次，试试用另一种取铃顺序抵达山顶。"]
 }
 let water=false,all=true,current="bank",route=[]
@@ -81,7 +83,7 @@ function show(id){
 }
 function build(){
  const sky=["drum","cloud"],wave=all?["cave","echo","elite"]:["cave","elite"]
- route=["bank",...(all?["cloud_scroll"]:[]),"flight","fork",...(water?[...wave,...sky]:[...sky,...wave]),"relay",...(all?["sail"]:[]),"lion","lion_rush","flood","delivered"]
+ route=["bank",...(all?["cloud_scroll"]:[]),"flight","fork",...(water?[...wave,...sky]:[...sky,...wave]),"relay",...(all?["sail"]:[]),"lion","surge","lion_rush","flood","tide","delivered"]
  $("stops").replaceChildren()
  route.forEach((id,i)=>{
    const b=document.createElement("button")

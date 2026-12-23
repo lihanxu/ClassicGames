@@ -226,7 +226,7 @@ def deploy(a, app, bundle, run, results, notes):
     launched = False
     try:
         xcrun("simctl", "bootstatus", target, timeout=150)
-        xcrun("simctl", "install", target, app)
+        xcrun("simctl", "install", target, app, timeout=240)
         if a.play:
             subprocess.run(["open", "-a", "Simulator", "--args", "-CurrentDeviceUDID", target], check=True)
         xcrun("simctl", "launch", target, bundle)
