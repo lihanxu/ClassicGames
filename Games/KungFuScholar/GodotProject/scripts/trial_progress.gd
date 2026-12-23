@@ -104,6 +104,8 @@ static func _valid_river(state: Variant) -> bool:
         return false
     if not _counter(state.get("medals"),3) or not state.get("best") is float or not is_finite(state.best) or state.best < 0:
         return false
+    if state.has("album") and not _counter(state.album,15):
+        return false
     if not state.has("zone"):
         return true
     for key in ["zone","arts","pages","paper","hits","falls","flag","dew","chain","hearts"]:

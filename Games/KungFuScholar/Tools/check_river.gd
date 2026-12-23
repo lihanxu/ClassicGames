@@ -26,6 +26,10 @@ func run():
     change_scene_to_file("res://scenes/main/river.tscn")
     await scene_changed
     game = current_scene
+    verify(game.letter.visible and game.letter.page=="start" and paused,"Opening letter")
+    await step(15)
+    verify(game.elapsed==0,"Story excluded from time")
+    game.letter.finish()
     await step(12)
     var hero = game.player
     verify(hero.is_on_floor() and game.dash_ready, "Start on rock")
@@ -66,6 +70,11 @@ func run():
     game._action("pause")
     await step(20)
     verify(game.elapsed==start and paused,"Pause freezes")
+    game.menu._select(2)
+    game.menu._select(0)
+    verify(game.letter.visible and game.letter.page=="album","Open album from bag")
+    game.letter.finish()
+    verify(game.menu.mode=="pause" and paused and game.elapsed==start,"Album returns to pause")
     game.menu._select(0)
     await step(6)
     # Optional challenge must be reversible, including a cold start partway in.
@@ -148,6 +157,7 @@ func run():
     game = current_scene
     hero = game.player
     await step(8)
+    verify(not game.letter.visible and game.album==1,"Resume preserves verse without replay")
     verify(game.zone==Route.RIDGE and game.flag==1 and game.arts==3 and hero.health==4,"Reload restores route")
     game.enter(Route.BEAST)
     await step(10)
@@ -193,5 +203,23 @@ func run():
     verify(game.zone==Route.FLOOD and game.falls==2 and not game.wave_started,"Flood local retry")
     game._win()
     verify(game.finished and game.profile.data.river.best>0 and not game.profile.data.river.has("zone"),"Final save")
+    verify(game.letter.visible and game.letter.page=="end","Delivery before results")
+    var final_save := Profile.new()
+    final_save.read(game.profile.file)
+    verify(final_save.data.river.album==1 and not final_save.data.river.has("zone"),"Album survives delivery")
+    var legacy: Dictionary = final_save.data.river.duplicate()
+    legacy.erase("album")
+    verify(Profile._valid_river(legacy),"Legacy save without album")
+    legacy.album = 16.0
+    verify(not Profile._valid_river(legacy),"Reject invalid album")
+    game.letter.finish()
+    game.menu._select(2)
+    verify(game.letter.visible and game.letter.page=="album","Read album")
+    game.letter.finish()
+    game.menu._select(0)
+    await scene_changed
+    game = current_scene
+    await step(5)
+    verify(game.album==1 and game.paper==0 and not game.letter.visible,"New run keeps album only")
     print("River checks: ", "FAILED" if failed else "PASS")
     quit(1 if failed else 0)

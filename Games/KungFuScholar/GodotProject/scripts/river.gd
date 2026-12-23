@@ -8,6 +8,8 @@ const FALL := 1510.0
 const MAX_HP := 5
 const GOLD := Color("#ffe291")
 const JADE := Color("#6ff6ea")
+var letter := preload("res://scripts/river_letter.gd").new()
+var album := 0
 var menu := preload("res://scripts/trial_menu.gd").new()
 var effects := preload("res://scripts/trial_audio.gd").new()
 var profile := preload("res://scripts/trial_progress.gd").new()
@@ -92,6 +94,8 @@ func _ready():
     charge_label.hide()
     $HUD.add_child(scroll)
     $HUD.add_child(menu)
+    $HUD.add_child(letter)
+    letter.closed.connect(_close_letter)
     menu.selected.connect(_action)
     scroll.closed.connect(_answer)
     profile.open(get_tree())
@@ -124,6 +128,7 @@ func _ready():
     get_viewport().size_changed.connect(_layout)
     _layout()
     var save: Dictionary = profile.data.get("river",{})
+    album = int(save.get("album",0)) | int(save.get("paper",0))
     if save.has("zone"):
         arts = int(save.arts)
         paper = int(save.paper)
@@ -137,6 +142,17 @@ func _ready():
         enter(int(save.zone),int(save.flag))
     else:
         enter(Map.BANK)
+        if save.get("best",0)==0:
+            ui.hide()
+            letter.present("start",album)
+
+func _close_letter(which: String):
+    if which=="start":
+        ui.show()
+    elif finished:
+        _results()
+    else:
+        _action("pause")
 
 func _layout():
     var view := get_viewport_rect().size
@@ -146,6 +162,7 @@ func _layout():
     ui.position = safe.position
     ui.size = safe.size
     menu.fit(safe)
+    letter.fit(safe)
     scroll.fit(safe)
     camera.zoom = Vector2.ONE * minf(view.y / 820.0,view.x / 1350.0)
     span = view.x/camera.zoom.x
@@ -158,7 +175,7 @@ func _notification(what: int):
     if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST] and is_node_ready() and not finished:
         if scroll.visible:
             scroll.interrupt()
-        if not menu.visible:
+        if not menu.visible and not letter.visible:
             _action("pause")
 
 func page_count() -> int:
@@ -178,6 +195,7 @@ func _save():
         stats.merge({"zone":zone,"flag":flag,"arts":arts,"paper":paper,"pages":page_count(),
             "hits":hits,"falls":falls,"elapsed":elapsed,"taken":taken,"chain":best_chain,
             "hearts":maxi(1,player.health),"dew":dew},true)
+    stats.album = album
     profile.data.river = stats
     if not profile.save():
         say("存档未写入，请检查可用空间",4)
@@ -185,7 +203,7 @@ func _save():
 func _action(a: String):
     match a:
         "pause":
-            if menu.visible or scroll.visible or finished:
+            if menu.visible or scroll.visible or letter.visible or finished:
                 return
             jump_left = 0
             punch_buffer = 0
@@ -194,7 +212,11 @@ func _action(a: String):
             menu.chapter.text = "一苇渡江    " + Map.NAMES[zone]
             var abilities := "踏云%s    回澜%s    诗笺 %d/3" % ["已得" if arts&1 else "未得","已得" if arts&2 else "未得",page_count()]
             menu.present("pause","歇脚",abilities,profile.warning if profile.warning else _goal(),
-                [["继续","resume"],["离开诗境" if bookmark else ("回渡口" if zone in [Map.SKY,Map.CAVE] else "重试本段"),"back"],["返回首页","home"]])
+                [["继续","resume"],["离开诗境" if bookmark else ("回渡口" if zone in [Map.SKY,Map.CAVE] else "重试本段"),"back"],["行囊","bag"]])
+        "bag":
+            menu.present("bag","行囊","早发白帝城    已收 %d/4 句" % letter.line_count(album),
+                "完成诗境或踏亮云栈诗台，补全诗卷",
+                [["诗卷","album"],["返回首页","home"],["返回","pause"]])
         "back":
             if bookmark:
                 _leave_poem(false)
@@ -207,10 +229,12 @@ func _action(a: String):
             ui.show()
         "resume":
             ui.show()
+        "album":
+            letter.present("album",album)
         "restart":
             menu.present("restart","重走水路","从芦岸重新开始？","本局进度会重置，最佳成绩保留", [["取消","pause"],["重新开始","new"]])
         "new":
-            profile.data.river = {"best":profile.data.river.best,"medals":profile.data.river.medals}
+            profile.data.river = {"best":profile.data.river.best,"medals":profile.data.river.medals,"album":album}
             profile.save()
             get_tree().reload_current_scene.call_deferred()
         "home":
@@ -220,7 +244,7 @@ func _action(a: String):
             profile.data.music = effects.music_on
             profile.data.wind = effects.wind_on
             _save()
-            menu.present("settings","行囊","点卷轴蓄力，空中点拳飞渡","八滴露水回一格体力",
+            menu.present("settings","设置","点卷轴蓄力，空中点拳飞渡","八滴露水回一格体力",
                 [["声音设置","sound"],["重新开始","restart"],["返回","pause"]])
         "sound","mute":
             if a=="mute":
@@ -392,9 +416,12 @@ func _win():
     ui.hide()
     menu.medals = 1 + int(paper==7) + int(hits==0 and falls==0)
     _save()
+    letter.present("end",album)
+
+func _results():
     menu.chapter.text = "一苇渡江    信已送达"
     menu.present("won","轻舟已过","%d 分 %02d 秒    诗笺 %d/3" % [int(elapsed/60),int(elapsed)%60,page_count()],
-        "受伤 %d    重试 %d    最长接力 %d" % [hits,falls,best_chain], [["再渡一次","new"],["返回首页","home"]])
+        "受伤 %d    重试 %d    最长接力 %d" % [hits,falls,best_chain], [["再渡一次","new"],["返回首页","home"],["诗卷","album"]])
 
 func _tiles(dt: float):
     for p in land:
@@ -435,6 +462,8 @@ func _read_stone(index: int):
     effects.play("bell")
     burst(player.position,GOLD,14)
     if verse_step==Map.LINE.size():
+        album |= 8
+        _save()
         say("千里江陵一日还    点拳乘风",3.0)
     else:
         say("再向左跳    寻「%s」"%Map.LINE[verse_step],1.3)
@@ -620,6 +649,7 @@ func _leave_poem(won: bool):
     bookmark = {}
     if won:
         paper |= 1<<int(back.slot)
+        album |= paper
     player.health = MAX_HP if won else back.health
     enter(back.zone,back.flag)
     saved_by_cloud = back.cloud
@@ -657,7 +687,13 @@ func _doors():
             _win()
             return
         enter(gate[2])
-        if leaving==Map.SKY:
+        if gate[2]==Map.FORK and arts==3:
+            say("双铃唤醒镇水狮    连跳登高去敲渡钟",2.4)
+        elif gate[2]==Map.FORK and leaving==Map.BANK:
+            say("渡索断了    去两岸各取一铃",2.1)
+        elif gate[2]==Map.FLOOD:
+            say("渡钟响了    带信追上最后一船",2.2)
+        elif leaving==Map.SKY:
             say("踏云已得    空中再点跳跃",2.4)
         if leaving==Map.CAVE:
             say("回澜已得    在地上出拳发射气刃",2.4)
@@ -762,7 +798,7 @@ func _hud():
     art.queue_redraw()
 
 func _physics_process(dt: float):
-    if finished or menu.visible or scroll.visible:
+    if finished or menu.visible or scroll.visible or letter.visible:
         return
     if Input.is_action_just_pressed("skill") and _poem_at_feet()>=0:
         _visit_poem(_poem_at_feet())

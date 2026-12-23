@@ -932,11 +932,23 @@ func river_run():
     scene = get_tree().current_scene
     player = scene.player
     post = scene.training_dummy
+    check(scene.letter.visible and scene.letter.page=="start" and scene.elapsed==0,"Opening dispatch")
+    await shot("dispatch")
+    await button_tap(scene.letter.button)
+    await tick(12)
     if rendered:
         await RenderingServer.frame_post_draw
         layout()
     check(scene.zone==0 and player.is_on_floor(),"River entry")
     await shot("bank")
+    if SUITE=="river":
+        await button_tap(scene.pause_button)
+        await button_tap(scene.menu.buttons[2])
+        check(scene.menu.mode=="bag","Open satchel")
+        await button_tap(scene.menu.buttons[0])
+        check(scene.letter.visible and scene.letter.page=="album","Preview album")
+        await button_tap(scene.letter.button)
+        await button_tap(scene.menu.buttons[0])
     await river_run_to(575)
     await leap(930)
     if SUITE=="river_wave":
@@ -1020,9 +1032,19 @@ func river_run():
         check(not scene.tide_braked,"Jump above tide pearl")
     await leap(4250,25)
     await river_run_to(4500)
+    check(scene.finished and scene.letter.visible and scene.letter.page=="end","Landing lights")
+    await tick(100)
+    await shot("lights")
+    await button_tap(scene.letter.button)
     check(scene.finished and scene.menu.mode=="won","Delivered letter")
     if not errors:
         await shot("delivered")
+        await button_tap(scene.menu.buttons[2])
+        check(scene.letter.visible and scene.letter.page=="album" and scene.album==(15 if SUITE=="river_wave" else 0),"Album matches route")
+        await tick(92)
+        await shot("album")
+        await button_tap(scene.letter.button)
+        check(scene.menu.visible and scene.menu.mode=="won","Return to results")
         record("Crossing %.2f s, hits %s, falls %s, pages %s"%[scene.elapsed,scene.hits,scene.falls,scene.page_count()])
 
 func pocket(index: int):
