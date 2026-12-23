@@ -7,7 +7,7 @@ const KNOB_RADIUS := 46.0
 const TRAVEL := PAD_RADIUS - KNOB_RADIUS - 6.0
 const DEAD_ZONE := 22.0
 const RUN_ZONE := 48.0
-const WALK_STRENGTH := 0.36
+const WALK_STRENGTH := 0.32
 const HIT_SLOP := 9.0
 const RIM := Color("#f5d18b9c")
 const IVORY := Color("#fff2cb")
@@ -122,6 +122,8 @@ func _slide(delta: Vector2) -> void:
 		# The inner ring gives fine control. Full horizontal deflection still
 		# reaches running speed even when the thumb drifts vertically.
 		var strength := lerpf(WALK_STRENGTH, 1.0, smoothstep(DEAD_ZONE, RUN_ZONE, absf(dx)))
+		# Ease back to neutral without snapping to walking speed on the return.
+		strength *= smoothstep(12.0, DEAD_ZONE, absf(dx))
 		_set_key($move_left if _direction < 0 else $move_right, true, strength)
 	queue_redraw()
 

@@ -191,6 +191,8 @@ func _island(p: Dictionary):
         for i in 9:
             disk(Vector2(x+14+i*(w-28)/8,y+21),4,GOLD)
     elif p.type=="crack":
+        if p.timer>=0:
+            draw_line(base-Vector2(0,8),base+Vector2(w*maxf(0,1-p.timer/0.68),-8),GOLD,6)
         for n in [0.23,0.64]:
             var a := base+Vector2(w*n,-5)
             path([a,a+Vector2(16,17),a+Vector2(5,30),a+Vector2(35,48)],INK,6)
@@ -250,6 +252,17 @@ func _arch(row: Array):
 
 
 func _items():
+    if level.area.has("lantern") and not "cave_light" in level.taken:
+        var lamp: Array = level.area.lantern
+        var p := Vector2(lamp[0],lamp[1]+sin(t*3)*5)
+        disk(p,64+sin(t*4)*6,Color("#ffe26836"))
+        oval(p,35,40,INK)
+        oval(p,30,35,GOLD)
+        oval(p,17,34,PAPER)
+        for i in [-1,1]:
+            draw_line(p+Vector2(-19,i*34),p+Vector2(19,i*34),RED,9)
+        draw_line(p+Vector2(0,38),p+Vector2(0,54),GOLD,4)
+        label(p,"心",26,RED)
     for d in level.area.get("dew",[]):
         if not visible_x(d[0]) or "%d-%d"%[level.zone,d[0]] in level.taken:
             continue
@@ -289,6 +302,10 @@ func _actors():
             if e.phase=="aim":
                 var end: float = (1460 if e.face==1 else 160) if e.kind=="lion" else (e.home+191 if e.face==1 else e.home-440)
                 draw_line(s-Vector2(0,19),Vector2(end,s.y-19),Color("#cf3117d2"),33)
+                # The white front reaches the end of the warning just before launch.
+                var duration := 0.82 if level.fight.phase_two else 1.08
+                var progress := clampf(1.0-e.left/duration,0.0,1.0)
+                draw_line(s-Vector2(0,37),Vector2(lerpf(s.x,end,progress),s.y-37),PAPER,5)
                 for i in int(absf(end-s.x)/54):
                     var a := s+Vector2(e.face*i*54,-19)
                     path([a+Vector2(-10*e.face,-10),a,a+Vector2(-10*e.face,10)],PAPER,4)
@@ -377,6 +394,8 @@ func _actors():
             disk(q,16+(0.84-e.left)*20,Color("#ffc13f99"))
             ring(q,26+12*e.left,PAPER,3)
             disk(q,13,GOLD)
+        if large and e.phase=="open":
+            draw_arc(p, r+9, -PI/2, -PI/2+TAU*clampf(e.left/1.32,0,1),48,MINT,5,true)
         if e.phase=="open":
             for i in 3:
                 disk(p+Vector2(cos(t*7+i*2)*44,-105+sin(t*7+i*2)*7),6,GOLD)

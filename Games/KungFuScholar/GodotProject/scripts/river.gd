@@ -37,6 +37,8 @@ var spawn := Vector2.ZERO
 var span := 1280.0
 var facing := 1
 var jump_left := 0.0
+var rising_jump := false
+var lead := 0.0
 var grace := 0.0
 var air_step := false
 var dash_ready := true
@@ -44,6 +46,7 @@ var dash := 0.0
 var fist := 0.0
 var cooldown := 0.0
 var punch_buffer := 0.0
+var queued_face := 0
 var swing := 0
 var strong := false
 var shield := 0.0
@@ -180,6 +183,8 @@ func _action(a: String):
         "pause":
             if menu.visible or scroll.visible or finished:
                 return
+            jump_left = 0
+            punch_buffer = 0
             _save()
             ui.hide()
             menu.chapter.text = "一苇渡江    " + Map.NAMES[zone]
@@ -272,6 +277,9 @@ func enter(next: int, checkpoint:=0):
 func _stand():
     player.position = spawn
     player.velocity = Vector2.ZERO
+    rising_jump = false
+    lead = 0.0
+    camera.offset = Vector2.ZERO
     player.reset_fight()
     player.charged = false
     ui.set_charged(false)
@@ -301,7 +309,7 @@ func _focus() -> float:
     if zone==Map.FORK:
         return clampf(player.position.x, minf(area.width*0.5,span*0.41), maxf(area.width*0.5,area.width-span*0.41))
     var edge := minf(area.width/2.0,span*0.342)
-    return clampf(player.position.x + facing*65,edge,area.width-edge)
+    return clampf(player.position.x + lead,edge,area.width-edge)
 
 func burst(pos: Vector2, color: Color, amount:=8):
     for i in amount:
@@ -309,9 +317,15 @@ func burst(pos: Vector2, color: Color, amount:=8):
         sparks.append({"pos":pos,"v":v,"life":randf_range(0.19,0.42),"color":color})
 
 func impact(pos: Vector2, big:=false):
-    shake = 8.0 if big else 4.0
-    slow = 0.055 if big else 0.032
+    shake = maxf(shake, 7.0 if big else 3.0)
+    slow = maxf(slow, 0.055 if big else 0.032)
     burst(pos,GOLD,14 if big else 8)
+    if big:
+        if OS.get_name()=="iOS" and not effects.muted:
+            Input.vibrate_handheld(24)
+        for i in 6:
+            var v := Vector2(facing*randf_range(320,540),randf_range(-145,145))
+            sparks.append({"pos":pos,"v":v,"life":0.20,"color":JADE})
     effects.play("hit")
 
 func hurt(direction: int):
@@ -356,7 +370,13 @@ func _fall():
     else:
         falls += 1
         _stand()
-        say("落地能再飞拳    瞄准岸边",1.2)
+        var advice := "按住跳远    半空出拳越过断岸"
+        match zone:
+            Map.SKY: advice = "踩鼓自动弹高    推住方向"
+            Map.RIDGE,Map.SAIL: advice = "碰到风珠再按拳    可连续飞渡"
+            Map.CLOUDS: advice = "踏上碎台就向左跳"
+            Map.CAVE: advice = "向右飞拳过缺口    落地再跳"
+        say(advice,1.8)
 
 func _win():
     finished = true
@@ -386,6 +406,7 @@ func _tiles(dt: float):
                 burst(Vector2(p.body.position.x,p.y),GOLD)
 
 func spring(speed: float):
+    rising_jump = false
     player.velocity.y = -speed
     dash = 0
     grace = 0
@@ -405,12 +426,6 @@ func _movement(dt: float):
         dash_ready = true
     else:
         grace = maxf(0,grace-dt)
-    jump_left = maxf(0,jump_left-dt)
-    if Input.is_action_just_pressed("jump"):
-        jump_left = 0.135
-    punch_buffer = maxf(0,punch_buffer-dt)
-    if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("skill"):
-        punch_buffer = 0.15
     stun = maxf(0,stun-dt)
     cooldown = maxf(0,cooldown-dt)
     fist = maxf(0,fist-dt)
@@ -422,6 +437,7 @@ func _movement(dt: float):
         var second := not ground and grace <= 0
         if second:
             air_step = false
+        rising_jump = true
         player.velocity.y = -722 if second else -752
         ground = false
         grace = 0
@@ -429,6 +445,8 @@ func _movement(dt: float):
         burst(player.position,JADE if second else GOLD)
         effects.play("jump")
     if stun <= 0 and punch_buffer>0 and dash<=0 and (cooldown<=0 or (not ground and dash_ready)):
+        if axis==0 and queued_face!=0:
+            facing = queued_face
         strong = player.charged
         if strong:
             player.charged = false
@@ -445,6 +463,12 @@ func _movement(dt: float):
         elif strong or (arts&Map.WAVE and ground):
             fight.send(player.position-Vector2(0,61),facing,strong)
             effects.play("wave")
+    # Trim only deliberate jumps. Drums and enemy rebounds keep their launch.
+    if rising_jump and (dash>0 or player.velocity.y>=0 or stun>0):
+        rising_jump = false
+    if rising_jump and not Input.is_action_pressed("jump"):
+        player.velocity.y = maxf(player.velocity.y, -550)
+        rising_jump = false
     if dash>0:
         player.velocity = Vector2(1240*facing,0)
         trail.append([player.position,facing,0.18])
@@ -483,6 +507,17 @@ func near(row: Array, r: float) -> bool:
     return (player.position-Vector2(0,62)).distance_to(Vector2(row[0],row[1])) < r
 
 func _gather():
+    # Upper and lower cave routes share a safe respawn on the floor.
+    if area.has("lantern") and not "cave_light" in taken and near(area.lantern,90) and player.is_on_floor():
+        taken.append("cave_light")
+        player.health = MAX_HP
+        shield = maxf(shield,4.0)
+        flag = 1
+        spawn = Vector2(area.flags[0][0],area.flags[0][1])
+        burst(player.position+Vector2.UP*65,GOLD,22)
+        effects.play("bell")
+        say("明灯照路    回满体力，渡灯已亮",1.6)
+        _save()
     for row in area.get("orbs",[]):
         if spent.get(row[0],0)>clock or not near(row,105):
             continue
@@ -592,7 +627,7 @@ func _goal() -> String:
             return "万重山    碰风珠，接连出飞拳"
         Map.BANK:
             if x<660:
-                return "渡船被冲走了！向右跑，跳过断岸"
+                return "向右跑    轻点小跳，按住跳远"
             if x<1220:
                 return "踩头能弹起，地上出拳能击退"
             if x<1940:
@@ -613,6 +648,8 @@ func _goal() -> String:
                 return "穿过铃门    习得踏云"
             return "碰到青色风珠    可再出飞拳"
         Map.CAVE:
+            if x>1200 and x<2200 and player.position.y<480 and not "cave_light" in taken:
+                return "连跳走上层取明灯    失手可走下层"
             if x<1460:
                 return "迎着灯弹按拳反打，也能跳过"
             if fight.guarded():
@@ -668,9 +705,17 @@ func _physics_process(dt: float):
         _visit_poem(_poem_at_feet())
         return
     if Input.is_action_just_pressed("skill") and not player.charged:
+        jump_left = 0
+        punch_buffer = 0
         ui.hide()
         scroll.open()
         return
+    # Capture taps even during hit stop. Only gameplay ticks age the queue.
+    if Input.is_action_just_pressed("jump"):
+        jump_left = 0.135
+    if Input.is_action_just_pressed("attack") or Input.is_action_just_pressed("skill"):
+        queued_face = int(signf(Input.get_axis("move_left","move_right")))
+        punch_buffer = 0.15
     if slow>0:
         slow -= dt
         return
@@ -681,6 +726,8 @@ func _physics_process(dt: float):
     message_left = maxf(0,message_left-dt)
     _tiles(dt)
     _movement(dt)
+    jump_left = maxf(0,jump_left-dt)
+    punch_buffer = maxf(0,punch_buffer-dt)
     if zone==Map.FLOOD:
         wave_started = wave_started or player.position.x>355
         if wave_started and wave_grace>0:
@@ -704,6 +751,9 @@ func _physics_process(dt: float):
     for t in trail:
         t[2] -= dt
     trail = trail.filter(func(t): return t[2]>0)
+    var look := clampf(player.velocity.x / RUN,-1.0,1.0)
+    var desired := look * minf(span * 0.09, 152.0) if stun==0 else 0.0
+    lead = move_toward(lead, desired, dt * (520 if absf(look)>0.1 else 230))
     camera.position.x = lerpf(camera.position.x,_focus(),minf(1,dt*9))
     # Only the upper terraces need vertical tracking. Keep takeoff and landing
     # stable on the low route while reserving space below the hint ribbon.

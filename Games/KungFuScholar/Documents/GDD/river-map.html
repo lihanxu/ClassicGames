@@ -36,7 +36,7 @@ footer{margin-top:14px}
 @media(max-width:900px){section{grid-template-columns:1fr;padding:12px;gap:14px}aside{border:none;padding:0}nav button{flex:0 0 calc(25% - 4px)}.seal{display:none}}
 </style>
 <main>
-<header><div><small>功夫学家　/　1.2.0　/　关卡手册</small><h1>一苇渡江</h1></div><div class="seal">行山谱</div></header>
+<header><div><small>功夫学家　/　1.4.0　/　关卡手册</small><h1>一苇渡江</h1></div><div class="seal">行山谱</div></header>
 <div class="toolbar"><button id="sky">先走云栈</button><button id="wave">先走灯窟</button><button id="poems">包含三处诗境</button></div>
 <div id="path"></div>
 <nav id="stops" aria-label="沿途关卡"></nav>
@@ -45,7 +45,7 @@ footer{margin-top:14px}
 <div class="row"><button id="prev">← 上一处</button><small id="index"></small><button id="next">下一处 →</button></div></div>
 <aside aria-live="polite"><strong id="region"></strong><h2 id="title"></h2><p id="goal"></p><div id="tip"></div></aside>
 </section>
-<footer><small>画面来自两条 iPhone 17 模拟器实测路线。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
+<footer><small>旧路线配图来自 1.2.0 的 iPhone 17 模拟器实测。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id)
@@ -56,7 +56,7 @@ const guide={
  fork:["双铃渡","两条路，两种功夫","敲两侧的铃，解开头顶的封印。每取一铃就会回到渡口。两铃齐后原地跳到最高处，再跳一次。","可以在暂停菜单中放弃当前一翼，改走另一侧。"],
  drum:["云栈","把落地变成起跳","从红鼓上方落下，借鼓的弹力跃上云栈。松开摇杆能缩短落点。","有气刃时，在地上朝对岸出拳可以先清掉面具。"],
  cloud:["云铃","从会动的台面离开","等升降台接近，朝风珠飞拳，落地后再往右跳。","拿到踏云，空中可补一次跳跃。脚下金弧代表还可以再跳。"],
- cave:["灯窟","把来弹还给对手","金球接近身体前，面对它点拳头。也可以借高台绕行。","先拿云铃就能二段跳，越过面具或避开来弹。"],
+ cave:["灯窟","把来弹还给对手","低路迎着金球出拳。高路从画笺旁跳往右侧，踩碎台后马上跳向明灯，回满体力。","错过明灯可走下层。拿到明灯后失手，从下层渡灯继续。"],
  echo:["猿声谷","三次回声","在灯窟上层靠近画笺后点卷轴。面朝铜锣，等金球来到面前再出拳，连续把三颗球打回去。","完成后反弹造成的伤害从 3 提高到 4。"],
  elite:["水铃","跳过镇灯将","看见红线后等它起步，再从头顶越过。对手收势时追上去出拳。","拿到回澜，地面出拳会带出气刃。"],
  relay:["断峡","让飞拳接力","从渡口高门进入断峡。用二段跳登上陡崖，连续起跳离开裂纹石。碰到青色风珠，就能再飞一次。","休息石有渡灯，点亮后失误从这里继续。"],

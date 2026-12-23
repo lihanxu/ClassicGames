@@ -1,5 +1,6 @@
 """Exercise the skill's launch guards and report checks without booting a device."""
 from pathlib import Path
+import csv
 import plistlib
 import json
 import sys
@@ -15,6 +16,7 @@ for parent in Path(__file__).resolve().parents:
     if scripts.is_dir():
         sys.path.insert(0, str(scripts))
         break
+import check_first_play as play
 import apple
 import run
 
@@ -139,6 +141,35 @@ class RunnerTests(unittest.TestCase):
                         log.write_text(complete.replace(token, ""))
                         with self.assertRaises(RuntimeError):
                             run.validate(log.parent, "sample", suite, False)
+
+    def test_river_observations(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "observations.csv"
+            play.create(path, play.RIVER)
+            with self.assertRaises(FileExistsError):
+                play.create(path, play.RIVER)
+            with patch("builtins.print"):
+                self.assertEqual(play.summarize_river(path), 2)
+                # Synthetic fixtures only. No sample data is saved to the project.
+                rows = [[k, "灯窟", "上层", 0, 1, 2, 1, 3, 2, 1, 0, "结算", 600, 240]
+                        for k in play.IDS]
+
+                def result():
+                    with path.open("w", newline="", encoding="utf-8-sig") as f:
+                        csv.writer(f).writerows([play.RIVER, *rows])
+                    return play.summarize_river(path)
+
+                rows[0][11] = "追舟"
+                self.assertEqual(result(), 0)
+                rows[1][10] = 1
+                self.assertEqual(result(), 1)
+                rows[1][10] = 0
+                for row in rows:
+                    row[-1] = ""
+                self.assertEqual(result(), 2)
+                rows[0][7] = 4
+                with self.assertRaises(ValueError):
+                    result()
 
     def test_report(self):
         with tempfile.TemporaryDirectory() as folder:

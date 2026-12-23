@@ -782,7 +782,7 @@ func leap(x: int, extra:=-1, thrust:=-1, boost:=-1, photo:=""):
             break
         if i==0 or i==extra:
             finger(1,"jump",true)
-        if i==3 or (extra>=0 and i==extra+3):
+        if i==16 or (extra>=0 and i==extra+16):
             finger(1,"jump",false)
         if i==thrust or i==boost:
             finger(2,"attack",true)
@@ -822,7 +822,8 @@ func duel():
                 finger(0,key,true)
             left_hand = key
         finger(1,"attack",false)
-        finger(2,"jump",false)
+        if player.velocity.y >= -480:
+            finger(2,"jump",false)
         if foe.phase=="aim" and foe.left<0.26 and player.is_on_floor():
             finger(2,"jump",true)
         elif player.is_on_floor() and i%13==0:
@@ -876,9 +877,14 @@ func cave_route():
         await shot("moon")
         await leap(1470)
         await leap(1750)
+        await shot("high_path")
+        await leap(2090)
+        check("cave_light" in scene.taken and scene.flag==1 and player.health==5,"Upper cave lantern")
+        await shot("lantern")
     else:
         await river_run_to(1290)
         await leap(1710,-1,20)
+        check(not "cave_light" in scene.taken and player.position.y>500,"Lower cave bypass")
     await river_run_to(2160)
     await leap(2520)
     await river_run_to(2640)
@@ -1023,9 +1029,9 @@ func pocket(index: int):
             await river_run_to(501,false)
             finger(0,"move_right",true)
             finger(1,"jump",true)
-            await tick(3)
+            await tick(16)
             finger(1,"jump",false)
-            await tick(21)
+            await tick(8)
             var uses := 0
             for i in 165:
                 if scene.dash_ready and scene.dash<=0 and not player.is_on_floor():

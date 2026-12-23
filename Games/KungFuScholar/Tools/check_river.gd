@@ -29,6 +29,29 @@ func run():
     await step(12)
     var hero = game.player
     verify(hero.is_on_floor() and game.dash_ready, "Start on rock")
+    var floor_y: float = hero.position.y
+    game.slow = 0.06
+    await press("jump")
+    await step(25)
+    var short_height: float = floor_y-hero.position.y
+    verify(short_height>75 and short_height<130, "Short jump queued in hit stop")
+    await step(40)
+    Input.action_press("jump")
+    await step(30)
+    Input.action_release("jump")
+    verify(floor_y-hero.position.y>170 and hero.position.y<floor_y-short_height-40, "Hold for high jump")
+    await step(45)
+    game.slow = 0.06
+    var swing_before: int = game.swing
+    Input.action_press("move_left")
+    await press("attack")
+    Input.action_release("move_left")
+    await step(20)
+    verify(game.swing==swing_before+1, "Hit stop buffers exactly one punch")
+    verify(game.facing==-1, "Buffered strike keeps the intended direction")
+    Input.action_press("move_right")
+    await step(2)
+    Input.action_release("move_right")
     await press("jump")
     await step(18)
     var x: float = hero.position.x
@@ -73,6 +96,19 @@ func run():
     game.fight.shots.append({"pos":hero.position+Vector2(90,-62),"vx":-270,"team":-1,"life":2.0,"source":enemy})
     await press("attack")
     verify(game.fight.counters==1 and game.fight.shots[0].team==1,"Punch reflects")
+    # Exercise the detour with missing health, then revisit its trigger.
+    game.enter(Route.CAVE)
+    hero.position = Vector2(2090,247)
+    hero.health = 2
+    await step(10)
+    verify(hero.health==5 and game.flag==1 and game.spawn==Vector2(2040,571), "High path unlocks safe lower checkpoint")
+    hero.health = 3
+    await step(3)
+    verify(hero.health==3 and game.taken.count("cave_light")==1, "No repeat healing")
+    game._stand()
+    await step(8)
+    verify(hero.is_on_floor() and hero.position.y>560,"Return to lower path")
+    hero.health = game.MAX_HP  # Returning through a bell gate restores health.
     game.arts = 3
     game.paper = 0
     game.enter(Route.RIDGE,1)

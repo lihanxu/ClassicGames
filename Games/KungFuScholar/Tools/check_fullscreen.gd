@@ -69,6 +69,7 @@ func check_pad() -> void:
     check(player.velocity.x > 0 and not Input.is_action_pressed("move_left"), "Slide across with vertical drift")
     drag(0, center + Vector2(16, 0))
     check(Input.is_action_pressed("move_right"), "Hold at neutral boundary")
+    check(Input.get_action_strength("move_right") < fine, "Feather speed on return")
     drag(1, ui.get_node("skill").get_global_rect().get_center())
     check(not Input.is_action_pressed("skill"), "Drags cannot open scroll")
     touch(1, "jump", false)
