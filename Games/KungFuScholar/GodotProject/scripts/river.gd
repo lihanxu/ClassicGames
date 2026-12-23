@@ -370,7 +370,13 @@ func _fall():
     else:
         falls += 1
         _stand()
-        say("落地能再飞拳    瞄准岸边",1.2)
+        var advice := "按住跳远    半空出拳越过断岸"
+        match zone:
+            Map.SKY: advice = "踩鼓自动弹高    推住方向"
+            Map.RIDGE,Map.SAIL: advice = "碰到风珠再按拳    可连续飞渡"
+            Map.CLOUDS: advice = "踏上碎台就向左跳"
+            Map.CAVE: advice = "向右飞拳过缺口    落地再跳"
+        say(advice,1.8)
 
 func _win():
     finished = true
@@ -501,6 +507,17 @@ func near(row: Array, r: float) -> bool:
     return (player.position-Vector2(0,62)).distance_to(Vector2(row[0],row[1])) < r
 
 func _gather():
+    # Upper and lower cave routes share a safe respawn on the floor.
+    if area.has("lantern") and not "cave_light" in taken and near(area.lantern,90) and player.is_on_floor():
+        taken.append("cave_light")
+        player.health = MAX_HP
+        shield = maxf(shield,4.0)
+        flag = 1
+        spawn = Vector2(area.flags[0][0],area.flags[0][1])
+        burst(player.position+Vector2.UP*65,GOLD,22)
+        effects.play("bell")
+        say("明灯照路    回满体力，渡灯已亮",1.6)
+        _save()
     for row in area.get("orbs",[]):
         if spent.get(row[0],0)>clock or not near(row,105):
             continue
@@ -631,6 +648,8 @@ func _goal() -> String:
                 return "穿过铃门    习得踏云"
             return "碰到青色风珠    可再出飞拳"
         Map.CAVE:
+            if x>1200 and x<2200 and player.position.y<480 and not "cave_light" in taken:
+                return "连跳走上层取明灯    失手可走下层"
             if x<1460:
                 return "迎着灯弹按拳反打，也能跳过"
             if fight.guarded():

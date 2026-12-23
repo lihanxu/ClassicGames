@@ -191,6 +191,8 @@ func _island(p: Dictionary):
         for i in 9:
             disk(Vector2(x+14+i*(w-28)/8,y+21),4,GOLD)
     elif p.type=="crack":
+        if p.timer>=0:
+            draw_line(base-Vector2(0,8),base+Vector2(w*maxf(0,1-p.timer/0.68),-8),GOLD,6)
         for n in [0.23,0.64]:
             var a := base+Vector2(w*n,-5)
             path([a,a+Vector2(16,17),a+Vector2(5,30),a+Vector2(35,48)],INK,6)
@@ -250,6 +252,17 @@ func _arch(row: Array):
 
 
 func _items():
+    if level.area.has("lantern") and not "cave_light" in level.taken:
+        var lamp: Array = level.area.lantern
+        var p := Vector2(lamp[0],lamp[1]+sin(t*3)*5)
+        disk(p,64+sin(t*4)*6,Color("#ffe26836"))
+        oval(p,35,40,INK)
+        oval(p,30,35,GOLD)
+        oval(p,17,34,PAPER)
+        for i in [-1,1]:
+            draw_line(p+Vector2(-19,i*34),p+Vector2(19,i*34),RED,9)
+        draw_line(p+Vector2(0,38),p+Vector2(0,54),GOLD,4)
+        label(p,"心",26,RED)
     for d in level.area.get("dew",[]):
         if not visible_x(d[0]) or "%d-%d"%[level.zone,d[0]] in level.taken:
             continue

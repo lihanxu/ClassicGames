@@ -96,6 +96,19 @@ func run():
     game.fight.shots.append({"pos":hero.position+Vector2(90,-62),"vx":-270,"team":-1,"life":2.0,"source":enemy})
     await press("attack")
     verify(game.fight.counters==1 and game.fight.shots[0].team==1,"Punch reflects")
+    # Exercise the detour with missing health, then revisit its trigger.
+    game.enter(Route.CAVE)
+    hero.position = Vector2(2090,247)
+    hero.health = 2
+    await step(10)
+    verify(hero.health==5 and game.flag==1 and game.spawn==Vector2(2040,571), "High path unlocks safe lower checkpoint")
+    hero.health = 3
+    await step(3)
+    verify(hero.health==3 and game.taken.count("cave_light")==1, "No repeat healing")
+    game._stand()
+    await step(8)
+    verify(hero.is_on_floor() and hero.position.y>560,"Return to lower path")
+    hero.health = game.MAX_HP  # Returning through a bell gate restores health.
     game.arts = 3
     game.paper = 0
     game.enter(Route.RIDGE,1)
