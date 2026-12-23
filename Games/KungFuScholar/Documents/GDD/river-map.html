@@ -37,7 +37,7 @@ footer{margin-top:14px}
 </style>
 <main>
 <header><div><small>功夫学家　/　1.4.0　/　关卡手册</small><h1>一苇渡江</h1></div><div class="seal">行山谱</div></header>
-<div class="toolbar"><button id="sky">先走云栈</button><button id="wave">先走灯窟</button><button id="poems">包含三处诗境</button><button id="verse">折返踏诗台</button></div>
+<div class="toolbar"><button id="sky">先走云栈</button><button id="wave">先走灯窟</button><button id="poems">包含三处诗境</button><button id="verse">折返踏诗台</button><button id="counter">迎拳截停</button></div>
 <div id="path"></div>
 <nav id="stops" aria-label="沿途关卡"></nav>
 <section>
@@ -45,7 +45,7 @@ footer{margin-top:14px}
 <div class="row"><button id="prev">← 上一处</button><small id="index"></small><button id="next">下一处 →</button></div></div>
 <aside aria-live="polite"><strong id="region"></strong><h2 id="title"></h2><p id="goal"></p><div id="tip"></div></aside>
 </section>
-<footer><small>配图来自 iPhone 17 模拟器，急信、回信、战绩和诗卷为构建 143，诗台和纸鹤为 142，地波和定潮为 141，其余为早期路线。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
+<footer><small>配图来自 iPhone 17 模拟器，双铃台、迎拳和截停为构建 144，急信、回信、战绩和诗卷为构建 143，诗台和纸鹤为 142，地波和定潮为 141，其余为早期路线。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id)
@@ -68,13 +68,16 @@ const guide={
  relay:["断峡","让飞拳接力","从渡口高门进入断峡。用二段跳登上陡崖，连续起跳离开裂纹石。碰到青色风珠，就能再飞一次。","休息石有渡灯，点亮后失误从这里继续。"],
  sail:["万重山","五次飞拳不落地","从断峡的弹鼓起跳，在高处的画笺旁点卷轴。瞄准四颗风珠，保持方向，每次重新亮起青弧就按拳。","拿到此笺后，追舟时墨潮会晚 1.5 秒起动。"],
  lion:["镇水台","迎击镇水狮","面对狮子打回金球。收势时可以连出气刃。平地或上层平台都能换位。","补诗可以蓄力，下一拳有破甲效果。"],
+ bells:["双铃台","留一座铃台救急","左右石台各落脚一次，两铃由金转青，回两心并获得四秒保护。可以留第二座等半血地波时再上。","金环逐渐缩短，消失时保护结束。每次挑战只能触发一次。"],
+ guard:["青环","面向来势","别在红线出现时连按拳。站在地面面向镇水狮，等青弧和「迎拳」亮起，点一次拳。","若已经起跳，继续跳过即可。飞拳不会触发截停。"],
+ parry:["截停","破势以后追击","出现「破」时冲撞已经停止。向前靠近再出拳，或从原地发出气刃。","若正好打到半血，留心地波金圈，先跳再追。"],
  surge:["地波","先看金圈，再看波峰","金圈缩到狮子脚下时会震出两道地波。近身时提早跳，离得远就等波峰靠近，或登上石台。","避开后先看红线方向，准备迎接两次冲撞。"],
  lion_rush:["二式","防它回头","体力减半后，镇水狮会连续扑击。看到红线再跳，落地先找对手的位置。","在空中用飞拳可穿过冲撞，回头再追击。"],
  flood:["追舟","把三种动作连起来","踏上裂纹台就跳，踩红鼓借力，最后从高台飞往远岸。错过船会从追逐起点再试。","追逐从离开出生台附近开始。失败无需重打镇水狮。"],
  tide:["定潮","高飞还是借风","踩鼓登上高台后，按住跳跃再补一次跳接飞拳，直接飞过风珠。也可以只跳一次，等落到风珠上再出拳。","头顶短线变红表示墨潮靠近。碰珠可让墨潮停下 0.88 秒，短线变青，单次追逐只触发一次。"],
  delivered:["轻舟","把信交到对岸","送信、集齐三笺、无伤无重试分别可获一枚金印。首页保留最佳成绩。","再玩一次，试试用另一种取铃顺序抵达山顶。"]
 }
-let water=false,all=true,verse=true,current="dispatch",route=[]
+let water=false,all=true,verse=true,counter=true,current="dispatch",route=[]
 function show(id){
  current=id
  const i=route.indexOf(id), [label,title,goal,tip]=guide[id]
@@ -89,7 +92,7 @@ function show(id){
 }
 function build(){
  const sky=verse?["drum","verse","cranes"]:["drum","cloud"],wave=all?["cave","echo","elite"]:["cave","elite"]
- route=["dispatch","bank",...(all?["cloud_scroll"]:[]),"flight","fork",...(water?[...wave,...sky]:[...sky,...wave]),"relay",...(all?["sail"]:[]),"lion","surge","lion_rush","flood","tide","lights","delivered",all&&verse?"album":"clues"]
+ route=["dispatch","bank",...(all?["cloud_scroll"]:[]),"flight","fork",...(water?[...wave,...sky]:[...sky,...wave]),"relay",...(all?["sail"]:[]),"lion","bells","surge","lion_rush",...(counter?["guard","parry"]:[]),"flood","tide","lights","delivered",all&&verse?"album":"clues"]
  $("stops").replaceChildren()
  route.forEach((id,i)=>{
    const b=document.createElement("button")
@@ -99,16 +102,18 @@ function build(){
  })
  $("sky").setAttribute("aria-pressed",String(!water))
  $("wave").setAttribute("aria-pressed",String(water))
+ $("counter").setAttribute("aria-pressed",String(counter))
  $("verse").setAttribute("aria-pressed",String(verse))
  $("poems").setAttribute("aria-pressed",String(all))
  $("path").textContent=water?"先学回澜，地面出拳能打远。回到云栈时可以先清对岸的敌人。":"先学踏云，在空中多跳一次。再去灯窟就能绕过低处的敌弹。"
- show(route.includes(current)?current:"fork")
+ show(route.includes(current)?current:(["guard","parry"].includes(current)?"lion_rush":"fork"))
 }
 function move(n){show(route[(route.indexOf(current)+n+route.length)%route.length])}
 $("prev").onclick=()=>move(-1)
 $("next").onclick=()=>move(1)
 $("sky").onclick=()=>{water=false;build()}
 $("wave").onclick=()=>{water=true;build()}
+$("counter").onclick=()=>{counter=!counter;build()}
 $("verse").onclick=()=>{verse=!verse;build()}
 $("poems").onclick=()=>{all=!all;build()}
 document.addEventListener("keydown",e=>{if(!e.metaKey&&!e.altKey&&!e.ctrlKey&&["ArrowRight","ArrowLeft"].includes(e.key)){e.preventDefault();move(e.key==="ArrowRight"?1:-1)}})

@@ -113,12 +113,13 @@ def validate(folder, run, suite, rendered):
         raise RuntimeError("未核对画笺结算")
     if suite in ("river","river_wave"):
         if suite == "river_wave":
-            pictures.extend(["reed","moon","cloud_scroll","echo","sail","lantern","high_path","verse","cranes"])
-            for marker in ["Complete missing line","Ride paper cranes","Land by bell","Freeze ink tide","Reed scroll","Cave scroll","Upper cave lantern","Poem complete","Three echoes","Crystal chain","Return from poem 0","Return from poem 1","Return from poem 2"]:
+            pictures.extend(["reed","moon","cloud_scroll","echo","sail","lantern","high_path","verse","cranes","guard","parry"])
+            for marker in ["Stop lion rush","Complete missing line","Ride paper cranes","Land by bell","Freeze ink tide","Reed scroll","Cave scroll","Upper cave lantern","Poem complete","Three echoes","Crystal chain","Return from poem 0","Return from poem 1","Return from poem 2"]:
                 if "PASS " + marker not in log:
                     raise RuntimeError("全收集路线缺少检查 " + marker)
         else:
-            for marker in ["Open satchel","Preview album","Skip verse path","Lower cave bypass","Jump above tide pearl"]:
+            pictures.append("bells")
+            for marker in ["First bell terrace","Twin bell shield","Evade lion rush","Open satchel","Preview album","Skip verse path","Lower cave bypass","Jump above tide pearl"]:
                 if "PASS " + marker not in log:
                     raise RuntimeError("普通路线缺少检查 " + marker)
         pictures.extend(RIVER_SHOTS)

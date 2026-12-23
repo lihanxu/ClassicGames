@@ -142,6 +142,34 @@ class RunnerTests(unittest.TestCase):
                         with self.assertRaises(RuntimeError):
                             run.validate(log.parent, "sample", suite, False)
 
+    def test_guardian_routes(self):
+        routes = {
+            "river": (["Open satchel", "Preview album", "Skip verse path", "Lower cave bypass",
+                       "Jump above tide pearl", "First bell terrace", "Twin bell shield", "Evade lion rush"],
+                      ["bells"]),
+            "river_wave": (["Complete missing line", "Ride paper cranes", "Land by bell", "Freeze ink tide",
+                            "Reed scroll", "Cave scroll", "Upper cave lantern", "Poem complete",
+                            "Three echoes", "Crystal chain", "Stop lion rush"] +
+                           [f"Return from poem {i}" for i in range(3)],
+                           ["reed", "moon", "cloud_scroll", "echo", "sail", "lantern", "high_path",
+                            "verse", "cranes", "guard", "parry"]),
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "report.txt"
+            for suite, (markers, images) in routes.items():
+                lines = ["RUN sample " + suite, "PASS Court ready"]
+                lines += ["PASS " + name for name in run.RIVER_MARKERS + markers]
+                lines += [name + " position=(0,0)" for name in run.RIVER_SHOTS + images + ["court"]]
+                lines.append("DONE failures=0")
+                log.write_text("\n".join(lines))
+                self.assertGreater(run.validate(log.parent, "sample", suite, False), 0)
+                for token in markers + images:
+                    with self.subTest(suite=suite, missing=token):
+                        log.write_text("\n".join(line for line in lines if line != "PASS " + token
+                                                 and not line.startswith(token + " position=")))
+                        with self.assertRaises(RuntimeError):
+                            run.validate(log.parent, "sample", suite, False)
+
     def test_river_observations(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "observations.csv"

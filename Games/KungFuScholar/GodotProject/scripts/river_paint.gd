@@ -265,7 +265,26 @@ func _arch(row: Array):
     label(at,"封" if locked else "入",31,GOLD)
 
 
+func _bell(pos: Vector2, active: bool):
+    var color := MINT if active else GOLD
+    var q := pos+Vector2(sin(t*3)*6,0)
+    if active:
+        ring(q,42+6*sin(t*5),Color(MINT,0.58),3)
+    draw_line(pos-Vector2(0,55),q,INK,5)
+    disk(q+Vector2(0,23),9,INK)
+    disk(q+Vector2(0,23),6,color)
+    oval(q,24,28,INK)
+    oval(q,19,23,color)
+    for width in [12,5]:
+        path([q+Vector2(-30,19),q+Vector2(30,19)],INK if width==12 else color,width)
+    label(q,"鸣" if active else "铃",22,PAPER)
+
 func _items():
+    if level.zone==Map.BEAST and level.fight.guarded():
+        for i in level.land.size():
+            var stone: Dictionary = level.land[i]
+            if stone.type=="bell":
+                _bell(Vector2((stone.x+stone.end)/2,stone.y-158),i in level.bells)
     if level.area.has("lantern") and not "cave_light" in level.taken:
         var lamp: Array = level.area.lantern
         var p := Vector2(lamp[0],lamp[1]+sin(t*3)*5)
@@ -327,6 +346,15 @@ func _actors():
                         crest+Vector2(side*8,-h),crest+Vector2(side*31,-4)],RED)
                     path([crest+Vector2(-side*102,-6),crest+Vector2(-side*36,-31),
                         crest+Vector2(side*8,-h),crest+Vector2(side*26,-39)],GOLD,7)
+            if e.kind=="lion" and (level.fight.in_reach(e) or level.fight.parry_flash>0):
+                var guard: Vector2 = level.player.position-Vector2(0,64)
+                var hit: bool = level.fight.parry_flash>0
+                var radius: float = 77 if not hit else 77+150*(1-level.fight.parry_flash/0.34)
+                var side: int = -e.face
+                var angle := PI if side<0 else 0.0
+                for width in [13,7]:
+                    draw_arc(guard,radius,angle-1.2,angle+1.2,36,INK if width==13 else MINT,width,true)
+                label(guard-Vector2(0,99),"破" if hit else "迎拳",32,MINT)
             if e.phase=="aim":
                 var end: float = (1460 if e.face==1 else 160) if e.kind=="lion" else (e.home+191 if e.face==1 else e.home-440)
                 draw_line(s-Vector2(0,19),Vector2(end,s.y-19),Color("#cf3117d2"),33)
@@ -441,6 +469,9 @@ func _actors():
     var hero: Vector2 = level.player.position
     if level.land_index>=0 and level.player.is_on_floor():
         oval(hero,48,7,Color("#14222970"))
+    if level.zone==Map.BEAST and level.bells.size()==2 and level.shield>0:
+        var arc_end := -PI/2+TAU*clampf(level.shield/4.0,0,1)
+        draw_arc(hero-Vector2(0,63),69,-PI/2,arc_end,48,Color(GOLD,0.86),5,true)
     if level.sailing:
         for i in 5:
             var q := hero+Vector2(-138-i*110,-44+sin(t*6+i)*40)

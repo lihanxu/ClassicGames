@@ -14,6 +14,7 @@ var menu := preload("res://scripts/trial_menu.gd").new()
 var effects := preload("res://scripts/trial_audio.gd").new()
 var profile := preload("res://scripts/trial_progress.gd").new()
 var fight := Fight.new()
+var bells: Array[int] = []
 var art := Paint.new()
 var camera: Camera2D
 var hint: Label
@@ -296,6 +297,7 @@ func enter(next: int, checkpoint:=0):
     tide_braked = false
     tide_close = false
     spent.clear()
+    bells.clear()
     fight.setup(area.get("enemies",[]))
     _stand()
     ui.get_node("CourtTitle").text = Map.NAMES[zone]
@@ -528,8 +530,9 @@ func _movement(dt: float):
             grace = 0
             effects.play("wave")
         elif strong or (arts&Map.WAVE and ground):
-            fight.send(player.position-Vector2(0,61),facing,strong)
-            effects.play("wave")
+            if not fight.parry():
+                fight.send(player.position-Vector2(0,61),facing,strong)
+                effects.play("wave")
     # Trim only deliberate jumps. Drums and enemy rebounds keep their launch.
     if rising_jump and (dash>0 or player.velocity.y>=0 or stun>0):
         rising_jump = false
@@ -561,6 +564,16 @@ func _movement(dt: float):
                 p.timer = 0.0
             if p.type=="verse" and not ground:
                 _read_stone(p.verse)
+            if p.type=="bell" and fight.guarded() and i not in bells:
+                bells.append(i)
+                burst(Vector2((p.x+p.end)/2,p.y-145),GOLD,14)
+                effects.play("bell")
+                if bells.size()==2:
+                    player.health = mini(MAX_HP,player.health+2)
+                    shield = maxf(shield,4.0)
+                    say("双铃共鸣    回两心，护身四秒",1.45)
+                else:
+                    say("再登另一座铃台    回血护身",1.35)
             if p.type=="drum":
                 spring(965)
             break

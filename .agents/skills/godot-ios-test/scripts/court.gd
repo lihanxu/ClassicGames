@@ -806,6 +806,10 @@ func duel():
     var portrait := false
     var second := false
     var wave_seen := false
+    var guard_seen := false
+    var punched := false
+    var jumped_rush := false
+    var stopped := false
     var boss: bool = scene.zone==5
     for i in 1700:
         if not scene.fight.guarded():
@@ -832,7 +836,20 @@ func duel():
         var jump_wave: bool = foe.phase=="surge" and absf(dx)-scene.fight.wave_radius(foe)<210 and absf(dx)>scene.fight.wave_radius(foe)
         if foe.phase=="roar" and foe.left<0.20 and absf(dx)<400:
             jump_wave = true
-        if (jump_wave or (foe.phase=="aim" and foe.left<0.26)) and player.is_on_floor():
+        var intercept: bool = boss and SUITE=="river_wave" and scene.fight.phase_two and not stopped
+        if boss and foe.phase=="rush" and absf(dx)<95 and player.position.y<foe.at.y-108:
+            jumped_rush = true
+        if intercept and scene.fight.parries>0:
+            stopped = true
+            shot("parry")
+        if intercept and foe.phase in ["rest","aim","rush"]:
+            if scene.fight.in_reach(foe) and not guard_seen:
+                shot("guard")
+                guard_seen = true
+            if guard_seen and not punched and scene.fight.in_reach(foe) and absf(dx)<258:
+                punched = true
+                finger(1,"attack",true)
+        elif (jump_wave or (foe.phase=="aim" and foe.left<0.26)) and player.is_on_floor():
             finger(2,"jump",true)
         elif player.is_on_floor() and i%13==0:
             finger(1,"attack",true)
@@ -850,6 +867,10 @@ func duel():
     await tick(9)
     record("duel @%d %s hp%d falls%d reflected%d"%[scene.zone,player.position,player.health,scene.falls,scene.fight.counters])
     if boss:
+        if SUITE=="river_wave":
+            check(guard_seen and stopped,"Stop lion rush")
+        else:
+            check(jumped_rush and scene.fight.parries==0,"Evade lion rush")
         check(wave_seen and not scene.fight.surge_hit,"Clear ground wave")
     check(not scene.fight.guarded(),"Defeat lion" if boss else "Defeat elite")
 
@@ -1011,6 +1032,13 @@ func river_run():
     check(scene.zone==5,"Guardian stage")
     if errors:
         return
+    if SUITE=="river":
+        await leap(548,18)
+        check(scene.bells.size()==1,"First bell terrace")
+        await leap(1075,25,44)
+        check(scene.bells.size()==2 and scene.shield>3,"Twin bell shield")
+        await shot("bells")
+        await river_run_to(849,false)
     await duel()
     check(scene.fight.phase_two,"Second style")
     await river_run_to(1490)
