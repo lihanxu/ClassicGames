@@ -161,7 +161,48 @@ func run():
     verify(game.zone==Route.RIDGE and game.flag==1 and game.arts==3 and hero.health==4,"Reload restores route")
     game.enter(Route.BEAST)
     await step(10)
+    game.dew = 0
+    hero.health = 2
+    hero.position = Vector2(545,458)
+    await step(9)
+    verify(game.bells.size()==1 and hero.health==2,"First bell only once")
+    hero.position = Vector2(1077,458)
+    await step(9)
+    verify(game.bells.size()==2 and hero.health==4 and game.shield>3,"Bell pair heals")
+    hero.health = 3
+    hero.position = Vector2(545,458)
+    await step(9)
+    verify(hero.health==3,"No repeated heal")
+    game.enter(Route.BEAST)
+    await step(10)
+    verify(game.bells.is_empty(),"Fresh bells on retry")
     var lion: Dictionary = game.fight.enemies[0]
+    lion.phase = "rush"
+    game.facing = 1
+    verify(not game.fight.parry(),"No distant parry")
+    lion.at.x = hero.position.x+250
+    game.facing = -1
+    verify(not game.fight.parry(),"No backwards parry")
+    game.facing = 1
+    hero.position.y -= 155
+    verify(not game.fight.parry(),"No upper terrace parry")
+    hero.position.y += 155
+    game.cooldown = 0
+    await press("attack")
+    verify(lion.phase=="open" and lion.hp==11 and game.fight.shots.is_empty(),"Ground counter replaces projectile")
+    verify(game.fight.parries==1 and not game.fight.parry(),"Single counter per rush")
+    lion.phase = "rush"
+    lion.face = 1
+    lion.at.x = hero.position.x-185
+    game.facing = -1
+    game.strong = true
+    verify(game.fight.parry() and lion.hp==7 and lion.phase=="roar","Charged reverse parry triggers second style")
+    verify(not game.fight.parry(),"No parry during roar")
+    game.strong = false
+    game.enter(Route.BEAST)
+    await step(10)
+    lion = game.fight.enemies[0]
+    verify(game.fight.parries==0,"Reset parry count")
     game.fight._damage(lion,99,true)
     verify(game.fight.phase_two and lion.hp==7 and game.fight.guarded(),"Mandatory second style")
     game.shield = 0

@@ -9,6 +9,9 @@ const SURGE_SPEED := 1060.0
 const SURGE_HEIGHT := 66.0
 const ROAR_TIME := 1.05
 var surge_hit := false
+const PARRY_RANGE := 340.0
+var parries := 0
+var parry_flash := 0.0
 
 func setup(rows: Array):
     enemies = []
@@ -16,6 +19,8 @@ func setup(rows: Array):
     counters = 0
     phase_two = false
     surge_hit = false
+    parries = 0
+    parry_flash = 0
     for row in rows:
         var life: int = {"mask":2,"lantern":2,"elite":6,"lion":14,"gong":9}[row[0]]
         enemies.append({"kind":row[0],"at":Vector2(row[1],row[2]),"home":row[1],"range":row[3],
@@ -33,12 +38,36 @@ func tip() -> String:
             continue
         match e.phase:
             "draw": return "金球近身时出拳，打回去！"
-            "aim": return "红线冲撞    起跳越过它"
-            "rush": return "跃过狮头，转身追击"
+            "aim": return "红线起跳    或等青环亮时迎拳"
+            "rush": return "迎面点拳截停！" if in_reach(e) else "跃过狮头，转身追击"
             "open": return "露出破绽！快出拳"
             "roar": return "地波将至    跳上石台或等金圈收拢再跳"
             "surge": return "越过地波    当心接下来的连扑"
     return "敲响渡钟    奔向右岸" if not guarded() else "出拳反弹金球    红线要跳"
+
+# Only a new ground strike can stop an oncoming lion. A lingering fist,
+# a projectile or a flying punch must not count as a second counter.
+func in_reach(e: Dictionary) -> bool:
+    if e.kind!="lion" or e.hp<=0 or e.phase!="rush":
+        return false
+    if g.player.velocity.y<0 or not g.player.is_on_floor():
+        return false
+    var gap: float = (g.player.position.x-e.at.x)*e.face
+    return gap>0 and gap<=PARRY_RANGE and absf(g.player.position.y-e.at.y)<50
+
+func parry() -> bool:
+    for e in enemies:
+        if not in_reach(e) or g.facing==e.face:
+            continue
+        e.hit = g.swing
+        parries += 1
+        parry_flash = 0.34
+        _damage(e,4 if g.strong else 3,true)
+        if e.hp>0 and e.phase=="open":
+            g.say("截住了！趁势追击",0.92)
+        g.effects.play("bell")
+        return true
+    return false
 
 func send(p: Vector2, face: int, powered: bool):
     shots.append({"pos":p,"vx":face*790,"team":1,"life":0.92,"dmg":3 if powered else 1,"source":null})
@@ -176,6 +205,7 @@ func _act(e: Dictionary, dt: float):
             g.effects.play("warning")
 
 func tick(dt: float):
+    parry_flash = maxf(0,parry_flash-dt)
     var p: Vector2 = g.player.position
     for e in enemies:
         if e.hp<=0:
