@@ -29,6 +29,29 @@ func run():
     await step(12)
     var hero = game.player
     verify(hero.is_on_floor() and game.dash_ready, "Start on rock")
+    var floor_y: float = hero.position.y
+    game.slow = 0.06
+    await press("jump")
+    await step(25)
+    var short_height: float = floor_y-hero.position.y
+    verify(short_height>75 and short_height<130, "Short jump queued in hit stop")
+    await step(40)
+    Input.action_press("jump")
+    await step(30)
+    Input.action_release("jump")
+    verify(floor_y-hero.position.y>170 and hero.position.y<floor_y-short_height-40, "Hold for high jump")
+    await step(45)
+    game.slow = 0.06
+    var swing_before: int = game.swing
+    Input.action_press("move_left")
+    await press("attack")
+    Input.action_release("move_left")
+    await step(20)
+    verify(game.swing==swing_before+1, "Hit stop buffers exactly one punch")
+    verify(game.facing==-1, "Buffered strike keeps the intended direction")
+    Input.action_press("move_right")
+    await step(2)
+    Input.action_release("move_right")
     await press("jump")
     await step(18)
     var x: float = hero.position.x

@@ -60,6 +60,8 @@ func _damage(e: Dictionary, amount: int, counter:=false):
     elif counter and e.kind in ["elite","lion"]:
         e.phase = "open"
         e.left = 1.15
+    if e.kind=="mask":
+        e.recoil = 38.0 * signf(e.at.x-g.player.position.x)
     e.flash = 0.115
     e.hp = maxi(0,e.hp-amount)
     g.impact(e.at+Vector2.UP*65,counter or e.hp==0)
@@ -80,7 +82,9 @@ func _act(e: Dictionary, dt: float):
     var boss: bool = e.kind=="lion"
     e.flash = maxf(0,e.flash-dt)
     if e.kind=="mask":
-        e.at.x = e.home + sin(g.clock*1.9)*e.range
+        var recoil: float = e.get("recoil",0.0)
+        e.at.x = e.home + sin(g.clock*1.9)*e.range + recoil
+        e.recoil = move_toward(recoil,0,dt*135)
         e.face = 1 if cos(g.clock*1.9)>0 else -1
         return
     if e.phase=="rest" and absf(dx)>850 and not boss:

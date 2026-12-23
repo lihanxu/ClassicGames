@@ -289,6 +289,10 @@ func _actors():
             if e.phase=="aim":
                 var end: float = (1460 if e.face==1 else 160) if e.kind=="lion" else (e.home+191 if e.face==1 else e.home-440)
                 draw_line(s-Vector2(0,19),Vector2(end,s.y-19),Color("#cf3117d2"),33)
+                # The white front reaches the end of the warning just before launch.
+                var duration := 0.82 if level.fight.phase_two else 1.08
+                var progress := clampf(1.0-e.left/duration,0.0,1.0)
+                draw_line(s-Vector2(0,37),Vector2(lerpf(s.x,end,progress),s.y-37),PAPER,5)
                 for i in int(absf(end-s.x)/54):
                     var a := s+Vector2(e.face*i*54,-19)
                     path([a+Vector2(-10*e.face,-10),a,a+Vector2(-10*e.face,10)],PAPER,4)
@@ -377,6 +381,8 @@ func _actors():
             disk(q,16+(0.84-e.left)*20,Color("#ffc13f99"))
             ring(q,26+12*e.left,PAPER,3)
             disk(q,13,GOLD)
+        if large and e.phase=="open":
+            draw_arc(p, r+9, -PI/2, -PI/2+TAU*clampf(e.left/1.32,0,1),48,MINT,5,true)
         if e.phase=="open":
             for i in 3:
                 disk(p+Vector2(cos(t*7+i*2)*44,-105+sin(t*7+i*2)*7),6,GOLD)
