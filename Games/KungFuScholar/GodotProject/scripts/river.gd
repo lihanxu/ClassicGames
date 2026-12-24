@@ -15,6 +15,8 @@ var effects := preload("res://scripts/trial_audio.gd").new()
 var profile := preload("res://scripts/trial_progress.gd").new()
 var fight := Fight.new()
 var bells: Array[int] = []
+var kite_step := 0
+var kite_guard := false
 var art := Paint.new()
 var camera: Camera2D
 var hint: Label
@@ -298,6 +300,7 @@ func enter(next: int, checkpoint:=0):
     tide_close = false
     spent.clear()
     bells.clear()
+    kite_guard = zone==Map.BEAST and "sky_kites" in taken
     fight.setup(area.get("enemies",[]))
     _stand()
     ui.get_node("CourtTitle").text = Map.NAMES[zone]
@@ -308,6 +311,7 @@ func enter(next: int, checkpoint:=0):
 
 func _stand():
     verse_step = 0
+    kite_step = 0
     sailing = false
     player.position = spawn
     player.velocity = Vector2.ZERO
@@ -364,6 +368,13 @@ func impact(pos: Vector2, big:=false):
 
 func hurt(direction: int):
     if shield > 0 or dash > 0:
+        return
+    if kite_guard:
+        kite_guard = false
+        shield = 1.35
+        effects.play("bell")
+        burst(player.position+Vector2.UP*60,JADE,16)
+        say("纸鸢护身    挡下一击",1.1)
         return
     hits += 1
     player.health -= 1
@@ -590,7 +601,35 @@ func _movement(dt: float):
 func near(row: Array, r: float) -> bool:
     return (player.position-Vector2(0,62)).distance_to(Vector2(row[0],row[1])) < r
 
+func _kite_relay():
+    if "sky_kites" in taken:
+        return
+    if player.is_on_floor():
+        kite_step = 0
+        return
+    if dash<=0 or facing<0 or not near(area.kites[kite_step],102):
+        return
+    var target: Array = area.kites[kite_step]
+    kite_step += 1
+    chain += 1
+    best_chain = maxi(chain,best_chain)
+    dash = 0
+    cooldown = 0
+    dash_ready = true
+    player.velocity.y = -405
+    effects.play("charge")
+    burst(Vector2(target[0],target[1]),JADE,16)
+    if kite_step==area.kites.size():
+        taken.append("sky_kites")
+        effects.play("bell")
+        say("再飞一拳上岸    镇水台可挡一击",2.3)
+        _save()
+    else:
+        say("纸鸢 %d / 3    下落时再飞拳"%kite_step,0.56)
+
 func _gather():
+    if area.has("kites"):
+        _kite_relay()
     # Upper and lower cave routes share a safe respawn on the floor.
     if area.has("lantern") and not "cave_light" in taken and near(area.lantern,90) and player.is_on_floor():
         taken.append("cave_light")
@@ -637,12 +676,16 @@ func _gather():
             shield = maxf(shield,2.0)
             say("露水成珠    回一心，护身两秒",1.1)
     var flags: Array = area.get("flags",[])
-    if flag<flags.size() and near(flags[flag],109) and player.is_on_floor():
-        spawn = Vector2(flags[flag][0],flags[flag][1])
-        flag += 1
+    # A long jump can skip a lamp. Never send a runner back past a later landing.
+    for index in range(flags.size()-1,flag-1,-1):
+        if not near(flags[index],109) or not player.is_on_floor():
+            continue
+        spawn = Vector2(flags[index][0],flags[index][1])
+        flag = index+1
         effects.play("bell")
-        say("渡灯已点亮",0.9)
+        say("二段跳接飞拳    连击三鸢得护身" if zone==Map.RIDGE and flag==3 else "渡灯已点亮",1.3)
         _save()
+        break
 
 func _poem_at_feet() -> int:
     for row in area.get("pages",[]):
@@ -704,6 +747,8 @@ func _doors():
             say("双铃唤醒镇水狮    连跳登高去敲渡钟",2.4)
         elif gate[2]==Map.FORK and leaving==Map.BANK:
             say("渡索断了    去两岸各取一铃",2.1)
+        elif gate[2]==Map.BEAST and kite_guard:
+            say("纸鸢护身    可挡一次伤害",1.25)
         elif gate[2]==Map.FLOOD:
             say("渡钟响了    带信追上最后一船",2.2)
         elif leaving==Map.SKY:
@@ -764,6 +809,8 @@ func _goal() -> String:
                 return "裂纹石会坠落，接连起跳"
             if x<3450:
                 return "二段跳接飞拳    碰风珠再点拳"
+            if 4850<x and x<6500 and not "sky_kites" in taken:
+                return "二段跳接飞拳打纸鸢    下层走石桥" if kite_step==0 else "下落再出拳    连打三只纸鸢"
             return "向右去敲渡钟"
         Map.BEAST:
             return fight.tip()
