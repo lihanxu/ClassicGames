@@ -107,6 +107,14 @@ func _background():
             var y := 615+62*sin(i*51)
             for n in 5:
                 oval(Vector2(x+n*38,y-28*sin(n)),84,19,Color("#fff8d424"))
+    if level.zone in [Map.BANK,Map.FORK,Map.SKY,Map.RIDGE]:
+        for i in 15:
+            var u := t*(0.8+0.13*(i%4))+i*2.8
+            var leaf := Vector2(left+fposmod(357*i+t*64-mid*0.63+28*sin(u),right-left),fposmod(237*i+t*47,819)-85)
+            var tip := Vector2.from_angle(0.63*sin(u)+0.44)*float(10+i%7)
+            var edge := tip.orthogonal()*0.28
+            poly([leaf-tip,leaf+edge,leaf+tip,leaf-edge],Color("#386545ad") if i%3 else Color("#eac75cc2"))
+            draw_line(leaf-tip,leaf+tip,Color("#fff8c37e"),1.3)
     for n in range(23):
         var p := Vector2(left+fposmod(n*183+t*17-mid*0.5,right-left),246+fposmod(n*87+t*11,465))
         disk(p,2+sin(t+n),Color("#fff4aaad"))
@@ -575,6 +583,18 @@ func _actors():
         if e.phase=="open":
             for i in 3:
                 disk(p+Vector2(cos(t*7+i*2)*44,-105+sin(t*7+i*2)*7),6,GOLD)
+    for mark in level.hit_marks:
+        var progress: float = mark.age/0.17
+        var radius := (108.0 if mark.big else 72.0)*(0.55+progress*0.65)
+        var center: Vector2 = mark.at
+        var color := Color(GOLD if mark.big else PAPER,1-progress)
+        for i in 8:
+            var dir := Vector2.from_angle(i*PI/4+0.19)
+            var root := center+dir*radius*(0.36+progress*0.5)
+            var edge := dir.orthogonal()*(6.0-progress*5.0)
+            poly([root+edge,center+dir*radius*(1.26 if i%2 else 1.04),root-edge],color)
+        if mark.big:
+            ring(center,radius*0.74,Color(MINT,0.9-progress*0.89),4)
     for ball in level.fight.shots:
         var c: Color = GOLD if ball.team<0 else MINT
         draw_line(ball.pos,ball.pos+Vector2(-ball.vx*0.095,0),Color(c,0.5),17)
@@ -599,9 +619,25 @@ func _actors():
             poly([q-Vector2(25,0),q-Vector2(33,wing),q+Vector2(8,-4)],GOLD)
             poly([q-Vector2(20,0),q+Vector2(-8,wing*0.65),q+Vector2(9,1)],PAPER)
             draw_line(q,q+Vector2(-94,9),Color(MINT,0.65),4)
+    if level.landing>0:
+        var amount: float = level.landing/0.18
+        for side in [-1,1]:
+            var foot: Vector2 = level.landing_at
+            for i in 3:
+                var center := foot+Vector2(side*(41+(1-amount)*(85+i*22)), -4-(1-amount)*i*12)
+                oval(center,amount*(21-i*4),amount*7,Color(PAPER,0.7*amount))
     if level.fist>0:
         var a := 0.0 if level.facing==1 else PI
-        draw_arc(hero-Vector2(0,64),106,a-0.9,a+0.9,21,GOLD if level.strong else MINT,9,true)
+        var progress := clampf(1-level.fist/0.208,0,1)
+        var ink := GOLD if level.strong else MINT
+        var origin := hero-Vector2(0,64)
+        for i in 12:
+            var angle: float = a+level.facing*(-1.18+progress*0.65+i*0.14)
+            draw_arc(origin,99+progress*21,angle-0.078,angle+0.078,4,ink,2+9*sin((i+1)*PI/13),true)
+        if level.dash>0:
+            for side in [-1,1]:
+                var start := origin+Vector2(-level.facing*62,side*41)
+                draw_line(start,start+Vector2(-level.facing*108,side*9),Color(MINT,0.75),5)
     if not level.player.is_on_floor():
         if level.dash_ready:
             draw_arc(hero,33,0.31,2.8,21,MINT,6,true)

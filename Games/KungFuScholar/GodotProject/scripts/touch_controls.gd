@@ -23,6 +23,16 @@ var _offset := Vector2.ZERO
 var _actions: Array[Button] = []
 var _held: Dictionary[int, Button] = {}
 var _charged := false
+var _can_fly := false
+var _can_step := false
+
+func show_air_actions(fly: bool, step: bool) -> void:
+	if fly != _can_fly:
+		_can_fly = fly
+		$attack/Face.queue_redraw()
+	if step != _can_step:
+		_can_step = step
+		$jump/Face.queue_redraw()
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -133,13 +143,17 @@ func _input(event: InputEvent) -> void:
 	var point: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 	var index: int = event.index
 	var relative := point - pad_center()
-	# Keep the original finger even when it drifts outside the pad. Only a
-	# fresh press may trigger an action, never a swipe across another button.
+	# A jumping thumb may roll onto the inner fist. Transfer ownership once.
 	if event is InputEventScreenDrag:
 		if index == _pad_finger:
 			_slide(relative)
 		elif not _held.has(index):
 			return
+		elif _can_fly and _held[index] == $jump and not $attack.button_pressed:
+			if point.distance_to($attack.get_rect().get_center()) <= $attack.size.x * 0.35:
+				_set_key($jump, false)
+				_held[index] = $attack
+				_set_key($attack, true)
 	elif not event.pressed or event.canceled:
 		if index == _pad_finger:
 			_pad_finger = -1
@@ -189,6 +203,10 @@ func _draw_face(face: Node2D, key: Button) -> void:
 		fill = Color("#ac311f99")
 	elif key == $skill:
 		fill = Color("#08544491")
+	if (key == $jump and _can_step) or (key == $attack and _can_fly):
+		var glow := Color("#6ff6ea") if key == $attack else Color("#ffe291")
+		face.draw_arc(pos, radius + 6, -2.56, -0.58, 28, INK, 9, true)
+		face.draw_arc(pos, radius + 6, -2.56, -0.58, 28, glow, 5, true)
 	if powered:
 		face.draw_circle(pos, radius + 5, Color("#ffc54d"), false, 4, true)
 	if key.button_pressed:

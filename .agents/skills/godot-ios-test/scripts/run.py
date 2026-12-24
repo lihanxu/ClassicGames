@@ -36,9 +36,9 @@ REQUIRED = {"trial": ["Entry", "Privacy access", "Embedded licenses", "Guide clo
                          "Tap before landing", "Buffered jump", "Single buffered jump", "On post", "Off post", "Ledge jump"]}
 
 
-RIVER_SHOTS = ["tailwind","handover","harbour","fork_bridge","dispatch","lights","album","river_title","bank","flight","fork","drum","cloud","cave","elite","relay","lion","lion_rush","surge","flood","tide","delivered"]
+RIVER_SHOTS = ["cloud_ready","air_ready","landing","impact","tailwind","handover","harbour","fork_bridge","dispatch","lights","album","river_title","bank","flight","fork","drum","cloud","cave","elite","relay","lion","lion_rush","surge","flood","tide","delivered"]
 CHASE_SEQUENCE = ["Broken shore","Drum repels tide","Last sprint","Board boat","Arrival untimed"]
-RIVER_MARKERS = CHASE_SEQUENCE + ["Kite lamp","Kite reward matches route","Opening dispatch","Landing lights","Album matches route","Return to results","River entry","Clear long gap","Fork reached","Cloud gate","Cloud step","Cave gate","Defeat elite","Wave fist","Double jump gate","Wind relay","Guardian stage","Defeat lion","Second style","Clear ground wave","Flood stage","Delivered letter"]
+RIVER_MARKERS = CHASE_SEQUENCE + ["Cloud and fly ready","Fly ready","Landing feedback","Heavy hit feedback","Kite lamp","Kite reward matches route","Opening dispatch","Landing lights","Album matches route","Return to results","River entry","Clear long gap","Fork reached","Cloud gate","Cloud step","Cave gate","Defeat elite","Wave fist","Double jump gate","Wind relay","Guardian stage","Defeat lion","Second style","Clear ground wave","Flood stage","Delivered letter"]
 
 
 def arguments():
@@ -115,12 +115,12 @@ def validate(folder, run, suite, rendered):
     if suite in ("river","river_wave"):
         if suite == "river_wave":
             pictures.extend(["reed","moon","cloud_scroll","echo","sail","lantern","high_path","verse","cranes","guard","parry","kites","kite_guard"])
-            for marker in ["Three kites without landing","Stop lion rush","Complete missing line","Ride paper cranes","Land by bell","Freeze ink tide","Reed scroll","Cave scroll","Upper cave lantern","Poem complete","Three echoes","Crystal chain","Return from poem 0","Return from poem 1","Return from poem 2"]:
+            for marker in ["Tap fly","Three kites without landing","Stop lion rush","Complete missing line","Ride paper cranes","Land by bell","Freeze ink tide","Reed scroll","Cave scroll","Upper cave lantern","Poem complete","Three echoes","Crystal chain","Return from poem 0","Return from poem 1","Return from poem 2"]:
                 if "PASS " + marker not in log:
                     raise RuntimeError("全收集路线缺少检查 " + marker)
         else:
             pictures.extend(["bells","bridge"])
-            for marker in ["Cross stone bridge","First bell terrace","Twin bell shield","Evade lion rush","Open satchel","Preview album","Skip verse path","Lower cave bypass","Jump above tide pearl"]:
+            for marker in ["Slide fly","Cross stone bridge","First bell terrace","Twin bell shield","Evade lion rush","Open satchel","Preview album","Skip verse path","Lower cave bypass","Jump above tide pearl"]:
                 if "PASS " + marker not in log:
                     raise RuntimeError("普通路线缺少检查 " + marker)
         pictures.extend(RIVER_SHOTS)

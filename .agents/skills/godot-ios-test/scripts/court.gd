@@ -772,7 +772,15 @@ func river_run_to(target: float, strike:=true):
     await tick(4)
     record("run %d @%d %s hp%d falls%d"%[target,scene.zone,player.position,player.health,scene.falls])
 
+func slide_to_fist():
+    var event := InputEventScreenDrag.new()
+    event.index = 1
+    event.position = scene.ui.get_node("attack").get_global_rect().get_center()
+    get_tree().root.push_input(event,true)
+
 func leap(x: int, extra:=-1, thrust:=-1, boost:=-1, photo:=""):
+    var roll: bool = photo=="flight" and SUITE=="river"
+    var swing_before: int = scene.swing
     var direction := 1 if player.position.x<x else -1
     var key := "move_right" if direction==1 else "move_left"
     var prev: int = scene.falls
@@ -782,13 +790,25 @@ func leap(x: int, extra:=-1, thrust:=-1, boost:=-1, photo:=""):
             break
         if i==0 or i==extra:
             finger(1,"jump",true)
-        if i==16 or (extra>=0 and i==extra+16):
+        if (i==16 and not roll) or (extra>=0 and i==extra+16):
             finger(1,"jump",false)
-        if i==thrust or i==boost:
+        if photo=="cloud_ready" and i==18:
+            check(scene.ui._can_step and scene.ui._can_fly,"Cloud and fly ready")
+            shot(photo)
+        if photo=="flight" and i==18:
+            check(scene.ui._can_fly and scene.ui.get_node("attack").modulate.a>=0.61,"Fly ready")
+            shot("air_ready")
+        if roll and i==thrust:
+            slide_to_fist()
+        elif roll and i==thrust+3:
+            finger(1,"attack",false)
+        elif i==thrust or i==boost:
             finger(2,"attack",true)
+        if photo=="flight" and i==thrust+5:
+            check(scene.dash>0 and scene.swing==swing_before+1 and not scene.ui._can_fly,"Slide fly" if roll else "Tap fly")
         if (thrust>=0 and i==thrust+3) or (boost>=0 and i==boost+3):
             finger(2,"attack",false)
-        if i==(60 if photo=="tide" else 29) and not photo.is_empty():
+        if i==(60 if photo=="tide" else 29) and not photo.is_empty() and photo!="cloud_ready":
             shot(photo)
         if direction*(x-player.position.x)<4:
             finger(0,key,false)
@@ -799,6 +819,9 @@ func leap(x: int, extra:=-1, thrust:=-1, boost:=-1, photo:=""):
     finger(2,"attack",false)
     finger(0,key,false)
     await tick(2)
+    if photo=="flight":
+        check(scene.landing>0 and not scene.ui._can_fly,"Landing feedback")
+        await shot("landing")
     record("jump %d @%d %s hp%d falls%d"%[x,scene.zone,player.position,player.health,scene.falls])
 
 func duel():
@@ -806,6 +829,7 @@ func duel():
     var portrait := false
     var second := false
     var wave_seen := false
+    var impact_seen := false
     var guard_seen := false
     var punched := false
     var jumped_rush := false
@@ -829,6 +853,9 @@ func duel():
         finger(1,"attack",false)
         if player.velocity.y >= -480:
             finger(2,"jump",false)
+        if boss and not impact_seen and not scene.hit_marks.is_empty() and scene.hit_marks[-1].big:
+            impact_seen = true
+            shot("impact")
         if foe.phase=="surge" and not wave_seen:
             if scene.fight.wave_radius(foe)>150:
                 shot("surge")
@@ -871,6 +898,7 @@ func duel():
             check(guard_seen and stopped,"Stop lion rush")
         else:
             check(jumped_rush and scene.fight.parries==0,"Evade lion rush")
+        check(impact_seen,"Heavy hit feedback")
         check(wave_seen and not scene.fight.surge_hit,"Clear ground wave")
     check(not scene.fight.guarded(),"Defeat lion" if boss else "Defeat elite")
 
@@ -1034,7 +1062,7 @@ func river_run():
     if errors:
         return
     await river_run_to(585)
-    await leap(924,26)
+    await leap(924,26,-1,-1,"cloud_ready")
     await river_run_to(1240)
     await leap(1550)
     await leap(1980)
