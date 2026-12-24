@@ -163,7 +163,15 @@ class RunnerTests(unittest.TestCase):
                 lines.append("DONE failures=0")
                 log.write_text("\n".join(lines))
                 self.assertGreater(run.validate(log.parent, "sample", suite, False), 0)
-                for token in markers + images:
+                swapped = lines.copy()
+                first = swapped.index("PASS Broken shore")
+                last = swapped.index("PASS Last sprint")
+                swapped[first], swapped[last] = swapped[last], swapped[first]
+                log.write_text("\n".join(swapped))
+                with self.assertRaisesRegex(RuntimeError, "追舟阶段"):
+                    run.validate(log.parent, "sample", suite, False)
+                for token in markers + images + ["Broken shore", "Drum repels tide", "Last sprint",
+                                                 "Board boat", "Arrival untimed", "tailwind", "handover", "harbour"]:
                     with self.subTest(suite=suite, missing=token):
                         log.write_text("\n".join(line for line in lines if line != "PASS " + token
                                                  and not line.startswith(token + " position=")))

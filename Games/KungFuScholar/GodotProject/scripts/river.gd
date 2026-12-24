@@ -40,6 +40,11 @@ var elapsed := 0.0
 var clock := 0.0
 var wall := -130.0
 var wave_started := false
+const TIDE_SPEED := [0.0,210.0,276.0,324.0]
+const ARRIVAL_TIME := 2.6
+var chase_stage := 0
+var drum_wind := false
+var arrival := 0.0
 var tide_braked := false
 var tide_close := false
 var spawn := Vector2.ZERO
@@ -296,6 +301,9 @@ func enter(next: int, checkpoint:=0):
     wave_grace = 1.5 if paper&4 else 0.0
     wall = -130
     wave_started = false
+    chase_stage = 0
+    drum_wind = false
+    arrival = 0.0
     tide_braked = false
     tide_close = false
     spent.clear()
@@ -429,7 +437,56 @@ func _win():
     ui.hide()
     menu.medals = 1 + int(paper==7) + int(hits==0 and falls==0)
     _save()
+    player.velocity = Vector2.ZERO
+    player.sprite.flip_h = false
+    player.sprite.play(&"idle")
+    player.sprite.modulate = Color.WHITE
+    camera.offset = Vector2.ZERO
+    trail.clear()
+    sparks.clear()
+    fight.shots.clear()
+    fist = 0
+
+func _finish_arrival():
+    arrival = ARRIVAL_TIME
     letter.present("end",album)
+
+func _input(event: InputEvent):
+    if not finished or arrival<0.25 or arrival>=ARRIVAL_TIME:
+        return
+    if ((event is InputEventScreenTouch and event.pressed and not event.canceled)
+            or (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT)
+            or (event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE,KEY_ENTER])):
+        get_viewport().set_input_as_handled()
+        _finish_arrival()
+
+func _arrival_tick(dt: float):
+    arrival += dt
+    clock += dt
+    camera.position = camera.position.lerp(Vector2(area.exits[0][0],420),minf(1,dt*4))
+    art.queue_redraw()
+    if arrival>=ARRIVAL_TIME:
+        _finish_arrival()
+
+func _chase(dt: float) -> bool:
+    var x: float = player.position.x
+    var next := 3 if x>=3180 else 2 if x>=1700 else 1 if x>355 else 0
+    if next>chase_stage:
+        chase_stage = next
+        wave_started = true
+        ui.get_node("CourtTitle").text = ["追舟","碎岸","借风","冲舟"][chase_stage]
+        message_left = 0
+    if wave_started and wave_grace>0:
+        wave_grace = maxf(0,wave_grace-dt)
+    elif wave_started:
+        wall += dt * maxf(TIDE_SPEED[chase_stage],(x-wall-510)*1.5)
+    var gap := x-wall-40
+    if gap<235 and not tide_close:
+        tide_close = true
+        effects.play("warning")
+    elif gap>335:
+        tide_close = false
+    return gap<0
 
 func _results():
     menu.chapter.text = "一苇渡江    信已送达"
@@ -587,6 +644,11 @@ func _movement(dt: float):
                     say("再登另一座铃台    回血护身",1.35)
             if p.type=="drum":
                 spring(965)
+                if zone==Map.FLOOD and not drum_wind:
+                    drum_wind = true
+                    wall -= 210
+                    burst(player.position,JADE,20)
+                    say("鼓风退潮    跃上高台",0.86)
             break
     player.sprite.flip_h = facing < 0
     player.sprite.modulate = Color("#ffbc99",0.55) if blink>0 and int(blink*12)%2 else Color.WHITE
@@ -858,6 +920,9 @@ func _hud():
     art.queue_redraw()
 
 func _physics_process(dt: float):
+    if finished and arrival<ARRIVAL_TIME:
+        _arrival_tick(dt)
+        return
     if finished or menu.visible or scroll.visible or letter.visible:
         return
     if Input.is_action_just_pressed("skill") and _poem_at_feet()>=0:
@@ -887,21 +952,9 @@ func _physics_process(dt: float):
     _movement(dt)
     jump_left = maxf(0,jump_left-dt)
     punch_buffer = maxf(0,punch_buffer-dt)
-    if zone==Map.FLOOD:
-        wave_started = wave_started or player.position.x>355
-        if wave_started and wave_grace>0:
-            wave_grace -= dt
-        elif wave_started:
-            wall += dt * maxf(224, (player.position.x-wall-510)*1.5)
-        var gap := player.position.x-wall-40
-        if gap<235 and not tide_close:
-            tide_close = true
-            effects.play("warning")
-        elif gap>335:
-            tide_close = false
-        if gap<0:
-            _fall()
-            return
+    if zone==Map.FLOOD and _chase(dt):
+        _fall()
+        return
     if player.position.y > 794:
         _fall()
         return

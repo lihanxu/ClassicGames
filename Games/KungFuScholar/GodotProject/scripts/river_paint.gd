@@ -47,6 +47,8 @@ func _draw():
     left = mid-level.span/2-60
     right = mid+level.span/2+60
     _background()
+    if level.zone==Map.FLOOD:
+        _storm()
     for gate in level.area.exits:
         if visible_x(gate[0]):
             _arch(gate)
@@ -56,9 +58,12 @@ func _draw():
     for p in level.land:
         if p.end>=left and p.x<=right and not p.shape.disabled:
             _island(p)
-    _items()
+    if not level.finished:
+        _items()
     _actors()
     _water()
+    if level.zone==Map.FLOOD and visible_x(4660):
+        _ferryman()
 
 func visible_x(x: float) -> bool:
     return x>left-170 and x<right+170
@@ -73,7 +78,7 @@ func _background():
         var b := floorf((x+1)*SKY.get_width()/5.0)
         draw_texture_rect_region(SKY,Rect2(sx+sky_w*a/SKY.get_width(),level.camera.position.y-h/2,sky_w*(b-a)/SKY.get_width(),h),
             Rect2(a,0,b-a,SKY.get_height()),tint,false,false)
-    if level.zone in [Map.CAVE,Map.ECHO,Map.FLOOD]:
+    if level.zone in [Map.CAVE,Map.ECHO]:
         disk(Vector2(mid+233,205),84,Color("#ffe29730"))
         disk(Vector2(mid+233,205),61,Color("#ffedbd"))
         for i in range(52):
@@ -244,7 +249,68 @@ func _lamp(b: Vector2,on: bool):
     draw_line(p-Vector2(22,-27),p+Vector2(22,27),INK,6)
     draw_line(p,p+Vector2(0,17),RED,6)
 
+func _storm():
+    var strength := smoothstep(350,3300,level.player.position.x)
+    var dusk := smoothstep(0,1.6,level.arrival)
+    draw_rect(Rect2(left,-600,right-left,1900),Color(0.08,0.12,0.24,(0.12+strength*0.31)*(1-dusk)))
+    if level.wave_started and not level.finished:
+        for i in int(38+strength*70):
+            var at := Vector2(left+fposmod(i*197-t*245,right-left),fposmod(i*77+t*756,1020)-175)
+            draw_line(at,at+Vector2(-9,26),Color("#d7f4ff55"),2)
+    if level.drum_wind and level.chase_stage==2:
+        for i in 12:
+            var p := Vector2(2330+fposmod(t*663+i*183,790),481-fposmod(t*266+i*117,355))
+            path([p,p+Vector2(53,-12),p+Vector2(83,-35)],Color("#a5ffe79a"),4)
+    if right>3800:
+        for i in 13:
+            var pos := Vector2(3880+i*132,514+sin(i*7.3)*36)
+            draw_rect(Rect2(pos,Vector2(112,230)),Color("#24414c"))
+            poly([pos-Vector2(16,0),pos+Vector2(56,-48),pos+Vector2(130,0)],DARK)
+            if level.arrival>0.55+absf(i-5)*0.15:
+                for j in 3:
+                    var window := pos+Vector2(14+j*32,19)
+                    disk(window+Vector2(8,11),27,Color("#ffc14333"))
+                    draw_rect(Rect2(window,Vector2(18,24)),GOLD)
+
+func _ferryman():
+    var q := Vector2(4690,616)
+    draw_line(q+Vector2(55,0),q+Vector2(90,-196),INK,8)
+    poly([q-Vector2(36,0),q-Vector2(20,89),q+Vector2(19,-89),q+Vector2(38,0)],INK)
+    disk(q-Vector2(0,104),23,Color("#d78d55"))
+    disk(q-Vector2(11,103),3,INK)
+    poly([q+Vector2(-54,-111),q+Vector2(0,-149),q+Vector2(52,-111)],GOLD)
+    draw_line(q+Vector2(-53,-111),q+Vector2(52,-111),INK,6)
+    path([q+Vector2(9,-88),q+Vector2(-22,-55),q+Vector2(-55,-77)],Color("#437874"),19)
+    disk(q+Vector2(-55,-77),9,Color("#f1be7c"))
+    if not level.finished:
+        label(q-Vector2(0,185),"船家",28)
+        return
+    var u := smoothstep(0.08,1.08,level.arrival)
+    var note: Vector2 = (level.player.position+Vector2(48,-82)).lerp(q+Vector2(-56,-76),u)
+    note.y -= 84*sin(PI*u)
+    draw_rect(Rect2(note-Vector2(29,19),Vector2(58,38)),PAPER)
+    path([note-Vector2(28,18),note,note+Vector2(28,-18)],INK,3)
+    disk(note,7,RED)
+    for i in 18:
+        var life: float = level.arrival-0.65-fposmod(i*0.29,1.1)
+        if life<=0:
+            continue
+        var lamp := Vector2(3860+i*79+sin(t*3+i)*16,565-life*(154+i%5*41))
+        if absf(lamp.x-4510)<205 and (lamp.y>390 or lamp.y<252):
+            continue
+        disk(lamp,39,Color("#ffcb613b"))
+        oval(lamp,16,22,RED)
+        oval(lamp,11,20,GOLD)
+        draw_line(lamp+Vector2(-9,20),lamp+Vector2(9,20),INK,5)
+    if level.arrival>1.08:
+        var title := Vector2(4510,175)
+        draw_rect(Rect2(title-Vector2(177,40),Vector2(354,80)),INK)
+        draw_rect(Rect2(title-Vector2(170,33),Vector2(340,66)),GOLD,false,2)
+        label(title,"信达江陵",48,GOLD)
+
 func _arch(row: Array):
+    if level.zone==Map.FLOOD:
+        return
     var p := Vector2(row[0],row[1])
     if level.zone==Map.CLOUDS:
         var token := p-Vector2(0,68)
@@ -548,11 +614,14 @@ func _actors():
         draw_line(s.pos,s.pos-s.v*0.042,Color(s.color,minf(s.life*5,1)),4)
 
 func _water():
+    var swell := 0.0
+    if level.zone==Map.FLOOD:
+        swell = 37*smoothstep(350,3150,level.player.position.x)*(1-smoothstep(0,1.2,level.arrival))
     for i in 3:
         var points := PackedVector2Array()
         for j in range(ceili((right-left)/19)+1):
             var x := left+19*j
-            points.append(Vector2(x,727+i*21+sin(x*0.024+t*(1+i))*8+sin(x*0.055-t*3)*4))
+            points.append(Vector2(x,727-swell+i*21+sin(x*0.024+t*(1+i))*8+sin(x*0.055-t*3)*4))
         draw_polyline(points,Color("#bcffea"),6,true)
         points.append(Vector2(right+35,1300))
         points.append(Vector2(left,1300))
@@ -560,7 +629,7 @@ func _water():
     for i in range(24):
         var at := Vector2(left+fposmod(i*111-t*51-mid*0.75,right-left),750+fposmod(i*31,107))
         draw_line(at,at+Vector2(12+24*sin(i),0),Color("#c6eee596"),2)
-    if level.zone==Map.FLOOD:
+    if level.zone==Map.FLOOD and not level.finished:
         var front: float = level.wall
         if front>left-100:
             draw_rect(Rect2(left-180,-180,front-left+180,1290),DARK)
