@@ -159,6 +159,59 @@ func run():
     await step(8)
     verify(not game.letter.visible and game.album==1,"Resume preserves verse without replay")
     verify(game.zone==Route.RIDGE and game.flag==1 and game.arts==3 and hero.health==4,"Reload restores route")
+    hero.position = Vector2(5130,547)
+    await step(8)
+    verify(game.flag==3 and game.spawn.x==5130,"Later lamp works without middle lamp")
+    game._fall()
+    await step(5)
+    verify(hero.position.x==5130,"Kite lamp recovery")
+    verify(game.falls==2,"Count missed landing")
+    hero.position = Vector2(5550,247)
+    hero.velocity = Vector2.UP*100
+    await step(2)
+    game.dash = 0.1
+    game._gather()
+    verify(game.kite_step==1,"First kite starts relay")
+    await step(76)
+    verify(hero.is_on_floor() and hero.position.x>5440 and hero.position.x<5720 and game.kite_step==0,"Bridge catches missed relay")
+    verify(not "sky_kites" in game.taken and game.falls==2,"No reward or retry on bridge")
+    game.enter(Route.RIDGE,3)
+    await step(5)
+    hero.position = Vector2(5960,247)
+    hero.velocity = Vector2.UP*100
+    await step(2)
+    game.dash = 0.1
+    game._gather()
+    verify(game.kite_step==0,"Cannot start with second kite")
+    for i in 3:
+        hero.position = Vector2(game.area.kites[i][0],247)
+        game.dash = 0
+        game._gather()
+        verify(game.kite_step==i,"Touch alone does not strike kite")
+        game.dash = 0.1
+        game._gather()
+        verify(game.kite_step==i+1 and game.dash_ready and game.dash==0,"Kite resets dash")
+    reload_current_scene()
+    await scene_changed
+    game = current_scene
+    hero = game.player
+    await step(8)
+    verify(game.flag==3 and "sky_kites" in game.taken and not game.kite_guard,"Reload kite reward at fork")
+    game.enter(Route.BEAST)
+    await step(10)
+    game.hurt(1)
+    verify(game.kite_guard,"Spawn protection takes priority")
+    game.shield = 0
+    var initial: int = hero.health
+    var old_hits: int = game.hits
+    game.hurt(1)
+    verify(not game.kite_guard and hero.health==initial and game.hits==old_hits,"Kite absorbs first hit")
+    game.shield = 0
+    game.hurt(1)
+    verify(hero.health==initial-1 and game.hits==old_hits+1,"No second free hit")
+    game.enter(Route.BEAST)
+    verify(game.kite_guard,"Kite guard resets for new encounter")
+    game.taken.erase("sky_kites")
     game.enter(Route.BEAST)
     await step(10)
     game.dew = 0
@@ -241,7 +294,7 @@ func run():
     verify(not game.tide_close,"Clear warning after escape")
     game.wall = hero.position.x
     await step(6)
-    verify(game.zone==Route.FLOOD and game.falls==2 and not game.wave_started,"Flood local retry")
+    verify(game.zone==Route.FLOOD and game.falls==3 and not game.wave_started,"Flood local retry")
     game._win()
     verify(game.finished and game.profile.data.river.best>0 and not game.profile.data.river.has("zone"),"Final save")
     verify(game.letter.visible and game.letter.page=="end","Delivery before results")

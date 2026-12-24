@@ -172,7 +172,20 @@ func _island(p: Dictionary):
     var lip := Color("#b1de63") if not floating else Color("#fdb953")
     if p.type=="crack":
         lip = RED if p.timer>0 else Color("#ed9773")
-    if not floating:
+    if p.type=="bridge":
+        var hub := base+Vector2(w/2,158)
+        shade = Color("#536f72")
+        lip = MINT
+        for side in [-1,1]:
+            var foot := hub+Vector2(side*106-24,-23)
+            draw_rect(Rect2(foot,Vector2(48,136)),INK)
+            draw_rect(Rect2(foot+Vector2(6,0),Vector2(36,122)),shade)
+        draw_arc(hub,108,PI,TAU,36,INK,60,true)
+        for i in 11:
+            var start := PI+i*PI/11
+            draw_arc(hub,108,start+0.022,start+PI/11-0.022,6,shade.lightened((i%2)*0.12),47,true)
+        draw_arc(hub,82,PI,TAU,36,Color("#9cbdb5"),3,true)
+    elif not floating:
         draw_rect(Rect2(x+7,y+15,w-14,360),INK)
         for i in range(ceili(w/68)):
             var q := base+Vector2(15+68*i,51)
@@ -279,7 +292,43 @@ func _bell(pos: Vector2, active: bool):
         path([q+Vector2(-30,19),q+Vector2(30,19)],INK if width==12 else color,width)
     label(q,"鸣" if active else "铃",22,PAPER)
 
+func _kite(p: Vector2, active: bool, number: int):
+    var tint := MINT if active else GOLD
+    var a := p-Vector2(0,56)
+    var b := p+Vector2(61,-11)
+    var c := p+Vector2(0,52)
+    var d := p-Vector2(61,11)
+    var last := c
+    for j in range(1,8):
+        var next := c+Vector2(-j*11,8*j+sin(t*5+j*0.8)*8)
+        draw_line(last,next,RED,5)
+        if j%3==0:
+            poly([next-Vector2(10,8),next+Vector2(11,1),next+Vector2(2,10)],GOLD)
+        last = next
+    if active:
+        ring(p,73+sin(6*t)*5,MINT,4)
+    poly([a,b,c,d],PAPER)
+    poly([a,b,p],tint)
+    poly([c,d,p],tint)
+    path([a,b,c,d,a],INK,5)
+    draw_line(a,c,INK,3)
+    path([d,p,b],INK,3)
+    disk(p,22,RED)
+    label(p,["一","二","三"][number],28)
+
 func _items():
+    if level.area.has("kites") and not "sky_kites" in level.taken:
+        if visible_x(5250):
+            draw_line(Vector2(5250,548),Vector2(5250,343),INK,9)
+            for i in 2:
+                var start := Vector2(5164,344+i*62)
+                var tip := start+Vector2(195,25)
+                poly([start,start+Vector2(166,0),tip,start+Vector2(166,50),start+Vector2(0,50)],INK)
+                label(start+Vector2(85,24),"飞拳逐鸢" if i==0 else "石桥过峡",29,GOLD if i==0 else MINT)
+        for i in range(level.kite_step,level.area.kites.size()):
+            var row: Array = level.area.kites[i]
+            if visible_x(row[0]):
+                _kite(Vector2(row[0],row[1]+sin(t*3+i)*5),i==level.kite_step,i)
     if level.zone==Map.BEAST and level.fight.guarded():
         for i in level.land.size():
             var stone: Dictionary = level.land[i]
@@ -469,6 +518,10 @@ func _actors():
     var hero: Vector2 = level.player.position
     if level.land_index>=0 and level.player.is_on_floor():
         oval(hero,48,7,Color("#14222970"))
+    if level.kite_guard:
+        var emblem := hero+Vector2(-78*level.facing,-119)
+        poly([emblem+Vector2.UP*24,emblem+Vector2.RIGHT*24,emblem+Vector2.DOWN*24,emblem+Vector2.LEFT*24],MINT)
+        label(emblem,"护",24)
     if level.zone==Map.BEAST and level.bells.size()==2 and level.shield>0:
         var arc_end := -PI/2+TAU*clampf(level.shield/4.0,0,1)
         draw_arc(hero-Vector2(0,63),69,-PI/2,arc_end,48,Color(GOLD,0.86),5,true)

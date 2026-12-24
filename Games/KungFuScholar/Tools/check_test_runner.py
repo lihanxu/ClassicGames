@@ -142,17 +142,17 @@ class RunnerTests(unittest.TestCase):
                         with self.assertRaises(RuntimeError):
                             run.validate(log.parent, "sample", suite, False)
 
-    def test_guardian_routes(self):
+    def test_ridge_and_guardian_routes(self):
         routes = {
             "river": (["Open satchel", "Preview album", "Skip verse path", "Lower cave bypass",
-                       "Jump above tide pearl", "First bell terrace", "Twin bell shield", "Evade lion rush"],
-                      ["bells"]),
+                       "Jump above tide pearl", "Cross stone bridge", "First bell terrace", "Twin bell shield", "Evade lion rush"],
+                      ["bells","bridge"]),
             "river_wave": (["Complete missing line", "Ride paper cranes", "Land by bell", "Freeze ink tide",
                             "Reed scroll", "Cave scroll", "Upper cave lantern", "Poem complete",
-                            "Three echoes", "Crystal chain", "Stop lion rush"] +
+                            "Three echoes", "Crystal chain", "Stop lion rush", "Three kites without landing"] +
                            [f"Return from poem {i}" for i in range(3)],
                            ["reed", "moon", "cloud_scroll", "echo", "sail", "lantern", "high_path",
-                            "verse", "cranes", "guard", "parry"]),
+                            "verse", "cranes", "guard", "parry", "kites", "kite_guard"]),
         }
         with tempfile.TemporaryDirectory() as folder:
             log = Path(folder) / "report.txt"

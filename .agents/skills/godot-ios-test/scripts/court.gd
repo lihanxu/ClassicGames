@@ -943,6 +943,30 @@ func cave_route():
     await river_run_to(3760)
     check(scene.zone==1 and (scene.arts&2)!=0,"Wave fist")
 
+func fly_kites():
+    finger(0,"move_right",true)
+    for frame in 235:
+        if frame in [0,25]:
+            finger(1,"jump",true)
+        if frame in [17,41]:
+            finger(1,"jump",false)
+        if frame in [45,81,117,153]:
+            record("kite %d %s %d"%[frame,player.position,scene.kite_step])
+            finger(2,"attack",true)
+        if frame in [48,84,120,156]:
+            finger(2,"attack",false)
+        if frame==76:
+            shot("kites")
+        await tick(1)
+        if frame>10 and player.is_on_floor():
+            break
+    finger(0,"move_right",false)
+    finger(1,"jump",false)
+    finger(2,"attack",false)
+    await tick(3)
+    record("kite landing %s"%player.position)
+    check("sky_kites" in scene.taken and player.is_on_floor() and player.position.x>6650,"Three kites without landing")
+
 func river_run():
     scene = get_tree().current_scene
     player = scene.player
@@ -1029,7 +1053,23 @@ func river_run():
     await river_run_to(4610)
     await leap(5010)
     await river_run_to(5160)
+    check(scene.flag==3,"Kite lamp")
+    await shot("fork_bridge")
+    if SUITE=="river_wave":
+        await fly_kites()
+    else:
+        await leap(5550)
+        await leap(5980,21,-1,-1,"bridge")
+        await leap(6400,22)
+        await leap(6780)
+        check(player.position.x>6650 and not "sky_kites" in scene.taken,"Cross stone bridge")
+    if errors:
+        return
+    await river_run_to(7220)
+    check(scene.kite_guard==(SUITE=="river_wave"),"Kite reward matches route")
     check(scene.zone==5,"Guardian stage")
+    if scene.kite_guard:
+        await shot("kite_guard")
     if errors:
         return
     if SUITE=="river":
