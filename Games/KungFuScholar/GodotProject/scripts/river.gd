@@ -66,6 +66,9 @@ var strong := false
 var shield := 0.0
 var stun := 0.0
 var knock := 0.0
+var landing := 0.0
+var landing_at := Vector2.ZERO
+var hit_marks: Array[Dictionary] = []
 var slow := 0.0
 var shake := 0.0
 var message := ""
@@ -348,6 +351,11 @@ func _stand():
     dash_ready = true
     trail.clear()
     sparks.clear()
+    landing = 0
+    hit_marks.clear()
+    player.sprite.scale = Vector2.ONE*0.5
+    player.sprite.speed_scale = 1
+    player.sprite.rotation = 0
     camera.position = Vector2(_focus(),410)
     art.queue_redraw()
 
@@ -365,7 +373,8 @@ func burst(pos: Vector2, color: Color, amount:=8):
 func impact(pos: Vector2, big:=false):
     shake = maxf(shake, 7.0 if big else 3.0)
     slow = maxf(slow, 0.055 if big else 0.032)
-    burst(pos,GOLD,14 if big else 8)
+    hit_marks.append({"at":pos,"big":big,"age":0.0})
+    burst(pos,GOLD,10 if big else 5)
     if big:
         if OS.get_name()=="iOS" and not effects.muted:
             Input.vibrate_handheld(24)
@@ -444,6 +453,11 @@ func _win():
     camera.offset = Vector2.ZERO
     trail.clear()
     sparks.clear()
+    landing = 0
+    hit_marks.clear()
+    player.sprite.scale = Vector2.ONE*0.5
+    player.sprite.speed_scale = 1
+    player.sprite.rotation = 0
     fight.shots.clear()
     fist = 0
 
@@ -615,12 +629,16 @@ func _movement(dt: float):
     else:
         player.velocity.x = knock * stun/0.16 if stun>0 else RUN * axis
         player.velocity.y = minf(1090,player.velocity.y+FALL*dt)
+    var fall_speed: float = player.velocity.y
     player.move_and_slide()
     player.position.x = clampf(player.position.x,62,area.width-55)
     player.position.y = maxf(135,player.position.y)
     land_index = -1
     if player.is_on_floor():
         if not ground:
+            if fall_speed>340:
+                landing = 0.18
+                landing_at = player.position
             burst(player.position,Color("#d6fff3"),4)
             chain = 0
         for i in land.size():
@@ -653,11 +671,16 @@ func _movement(dt: float):
     player.sprite.flip_h = facing < 0
     player.sprite.modulate = Color("#ffbc99",0.55) if blink>0 and int(blink*12)%2 else Color.WHITE
     player.sprite.rotation = 0.24*facing if dash>0 else (-0.2*facing if stun>0 else 0.0)
+    var compression := sin(PI*landing/0.18) if player.is_on_floor() and dash<=0 else 0.0
+    player.sprite.scale = Vector2(1.0+0.055*compression,1.0-0.095*compression)*0.5
+    player.sprite.speed_scale = 1.0
     if fist>0:
         player.sprite.play(&"attack")
         player.sprite.pause()
         player.sprite.frame = clampi(1+int((0.208-fist)*20),1,4)
     else:
+        if player.is_on_floor() and axis:
+            player.sprite.speed_scale = lerpf(0.55,1.13,absf(axis))
         player.sprite.play((&"jump" if player.velocity.y<0 else &"fall") if not player.is_on_floor() else (&"run" if axis else &"idle"))
 
 func near(row: Array, r: float) -> bool:
@@ -834,7 +857,7 @@ func _goal() -> String:
             if x<1220:
                 return "踩头能弹起，地上出拳能击退"
             if x<1940:
-                return "跳到半空点拳头，向前飞渡"
+                return "起跳后滑到拳键，或点拳飞渡" if OS.has_feature("mobile") else "跳到半空点拳头，向前飞渡"
             return "沿露珠去双铃渡    集八滴回血"
         Map.FORK:
             if arts==3:
@@ -890,6 +913,8 @@ func _goal() -> String:
             return "墨潮来了！向右跑，别停下"
 
 func _hud():
+    var airborne: bool = not player.is_on_floor() and stun<=0 and dash<=0 and not finished
+    ui.show_air_actions(airborne and dash_ready,airborne and air_step)
     hint.text = message if message_left>0 else _goal()
     var scroll_id := _poem_at_feet()
     if scroll_id>=0:
@@ -914,7 +939,9 @@ func _hud():
         var closest := 9999.0
         for pos in actors:
             closest = minf(closest,pos.distance_to(control.get_rect().get_center()))
-        control.modulate.a = lerpf(0.16,1,smoothstep(67,157,closest))
+        # Keep ready moves readable when an enemy passes under the button.
+        var ready: bool = airborne and ((key=="attack" and dash_ready) or (key=="jump" and air_step))
+        control.modulate.a = lerpf(0.62 if ready else 0.16,1,smoothstep(67,157,closest))
     ui.get_node("skill").icon = TouchControls.SCROLL if scroll_id>=0 or not player.charged else TouchControls.FIST
     ui.get_node("skill").modulate = Color("#ffdd82") if scroll_id>=0 else Color(1,1,1,ui.get_node("skill").modulate.a)
     art.queue_redraw()
@@ -943,6 +970,11 @@ func _physics_process(dt: float):
     if slow>0:
         slow -= dt
         return
+    landing = maxf(0,landing-dt)
+    for mark in hit_marks:
+        mark.age += dt
+    while not hit_marks.is_empty() and hit_marks[0].age>=0.17:
+        hit_marks.pop_front()
     elapsed += dt
     clock += dt
     shield = maxf(0,shield-dt)

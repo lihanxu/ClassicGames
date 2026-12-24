@@ -22,6 +22,55 @@ func press(action: String):
     await step(2)
     Input.action_release(action)
 
+func thumb(index: int, key: String, down: bool, canceled:=false):
+    var event := InputEventScreenTouch.new()
+    event.index = index
+    event.position = game.ui.get_node(key).get_global_rect().get_center()
+    event.pressed = down
+    event.canceled = canceled
+    root.push_input(event,true)
+
+func glide(index: int, key: String, offset:=Vector2.ZERO):
+    var event := InputEventScreenDrag.new()
+    event.index = index
+    event.position = game.ui.get_node(key).get_global_rect().get_center()+offset
+    root.push_input(event,true)
+
+func check_thumb():
+    thumb(1,"jump",true)
+    glide(1,"attack")
+    verify(not Input.is_action_pressed("attack"),"No grounded roll")
+    await step(9)
+    verify(game.ui._can_fly and not game.ui._can_step,"Air hint before learning cloud step")
+    var actor: Dictionary = game.fight.enemies[0]
+    var previous_at: Vector2 = actor.at
+    var button: Button = game.ui.get_node("attack")
+    actor.at = game.get_viewport().canvas_transform.affine_inverse()*button.get_global_rect().get_center()+Vector2(0,64)
+    game._hud()
+    verify(button.modulate.a>=0.61 and button.modulate.a<0.7,"Ready fist remains visible over enemy")
+    actor.at = previous_at
+    glide(1,"skill")
+    glide(1,"attack",Vector2(-58,0))
+    verify(not Input.is_action_pressed("attack") and not Input.is_action_pressed("skill"),"No scroll or rim activation")
+    var before: int = game.swing
+    glide(1,"attack")
+    glide(1,"jump")
+    glide(1,"attack")
+    verify(Input.is_action_pressed("attack") and not Input.is_action_pressed("jump"),"Thumb rolls only once")
+    thumb(1,"attack",false,true)
+    await step(5)
+    verify(not Input.is_action_pressed("attack") and game.swing==before+1 and game.dash>0,"Cancellation releases transferred finger")
+    await step(80)
+    verify(game.player.sprite.scale==Vector2.ONE*0.5 and game.landing==0,"Landing recovers neutral pose")
+    thumb(1,"jump",true)
+    await step(6)
+    thumb(2,"attack",true)
+    glide(1,"attack")
+    thumb(1,"jump",false)
+    verify(Input.is_action_pressed("attack"),"No stealing another thumb")
+    thumb(2,"attack",false)
+    await step(4)
+
 func run():
     change_scene_to_file("res://scenes/main/river.tscn")
     await scene_changed
@@ -33,6 +82,9 @@ func run():
     await step(12)
     var hero = game.player
     verify(hero.is_on_floor() and game.dash_ready, "Start on rock")
+    await check_thumb()
+    game.enter(Route.BANK)
+    await step(12)
     var floor_y: float = hero.position.y
     game.slow = 0.06
     await press("jump")
@@ -242,6 +294,7 @@ func run():
     hero.position.y += 155
     game.cooldown = 0
     await press("attack")
+    verify(not game.hit_marks.is_empty() and game.hit_marks[-1].big,"Heavy contact mark")
     verify(lion.phase=="open" and lion.hp==11 and game.fight.shots.is_empty(),"Ground counter replaces projectile")
     verify(game.fight.parries==1 and not game.fight.parry(),"Single counter per rush")
     lion.phase = "rush"
@@ -255,7 +308,7 @@ func run():
     game.enter(Route.BEAST)
     await step(10)
     lion = game.fight.enemies[0]
-    verify(game.fight.parries==0,"Reset parry count")
+    verify(game.fight.parries==0 and game.hit_marks.is_empty(),"Reset parry and hit feedback")
     game.fight._damage(lion,99,true)
     verify(game.fight.phase_two and lion.hp==7 and game.fight.guarded(),"Mandatory second style")
     game.shield = 0

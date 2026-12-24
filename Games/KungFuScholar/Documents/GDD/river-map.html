@@ -45,7 +45,7 @@ footer{margin-top:14px}
 <div class="row"><button id="prev">← 上一处</button><small id="index"></small><button id="next">下一处 →</button></div></div>
 <aside aria-live="polite"><strong id="region"></strong><h2 id="title"></h2><p id="goal"></p><div id="tip"></div></aside>
 </section>
-<footer><small>配图来自 iPhone 17 模拟器，追舟至交信为构建 146，断峡分路与纸鸢护身为构建 145，双铃台、迎拳和截停为构建 144，急信、回信、战绩和诗卷为构建 143，诗台和纸鹤为 142，地波为 141，其余为早期路线。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
+<footer><small>配图来自 iPhone 17 模拟器，芦岸起跳、飞拳、落地、空中提示和命中为构建 147，追舟至交信为构建 146，断峡分路与纸鸢护身为构建 145，双铃台、迎拳和截停为构建 144，急信、回信、战绩和诗卷为构建 143，诗台和纸鹤为 142，地波为 141，其余为早期路线。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id)
@@ -56,7 +56,11 @@ const guide={
  clues:["缺句","找下一条支路","从战绩或暂停后的行囊打开诗卷，按缺句旁的地名和动作提示探索。","图示为初次直通的空卷。重玩时已经得到的句子会保留。"],
  bank:["芦岸","找到第一处断岸","沿着金色露珠向右起跳。踩中面具头顶能把自己弹向下一块台面。","每八滴露水补一心，并提供两秒保护。"],
  cloud_scroll:["彩云间","向山顶折返","从芦岸跳上画笺高台。落稳后点卷轴，进入第一处诗境。先向右登高，趁断台还没塌向左跳。","彩云护身能在每段普通路线免一次落水损失。"],
- flight:["飞拳","把拳头当作脚步","第一次大缺口前起跳，角色仍在空中时点拳头。飞拳沿面朝的方向横移，结束后可以继续调整方向。","脚下的青弧表示还能飞拳。"],
+ air_ready:["起跳","留意拳键上沿的青弧","在大缺口前向右起跳，右拇指按住跳跃键。看到青弧说明还能飞拳。","先起跳再滑动。贴地滑过按钮不会出拳。"],
+ flight:["飞拳","把拇指滑到拳键中心","保持向右，右拇指从跳跃键滑进拳键中心。飞拳期间继续看落脚点。","也可以松开跳跃再点拳。滑过边缘和卷轴不会触发。"],
+ landing:["落地","松手准备下一跳","落地时脚边会扬起尘迹，下一次起跳又能飞拳。","每次滑动只触发一次。碰风珠接力时抬手，再点拳。"],
+ cloud_ready:["踏云","金弧和青弧","断峡第一段起跳后，金弧表示可以再跳，青弧表示可以飞拳。","要连跳再飞拳，第二次按住跳跃时再滑向拳键。"],
+ impact:["回击","把金球打回去","金球靠近时迎面出拳，回击成功会在接触点闪出青色圆环和金色火花。","观察镇水狮的动作，等它露出破绽再追击。"],
  fork:["双铃渡","两条路，两种功夫","敲两侧的铃，解开头顶的封印。每取一铃就会回到渡口。两铃齐后原地跳到最高处，再跳一次。","可以在暂停菜单中放弃当前一翼，改走另一侧。"],
  drum:["云栈","把落地变成起跳","从红鼓上方落下，借鼓的弹力跃上云栈。松开摇杆能缩短落点。","面具压低身体时方向已锁定，起跳避开，等它退回再出拳。"],
  verse:["踏诗台","回头找下一句","从第二面鼓弹到右侧石台，朝左上方跳。按从右到左的顺序踩亮千里、江陵、一日还。","金色标记指向下一段。掉回下层还能走原路，不影响三张诗笺。"],
@@ -100,7 +104,7 @@ function show(id){
 }
 function build(){
  const sky=verse?["drum","verse","cranes"]:["drum","cloud"],wave=all?["cave","echo","elite"]:["cave","elite"]
- route=["dispatch","bank",...(all?["cloud_scroll"]:[]),"flight","fork",...(water?[...wave,...sky]:[...sky,...wave]),"relay",...(all?["sail"]:[]),"fork_bridge",...(air?["kites","kite_guard"]:["bridge"]),"lion","bells","surge","lion_rush",...(counter?["guard","parry"]:[]),"flood","tailwind",pearl?"tide":"overflight","handover","harbour","lights","delivered",all&&verse?"album":"clues"]
+ route=["dispatch","bank",...(all?["cloud_scroll"]:[]),"air_ready","flight","landing","fork",...(water?[...wave,...sky]:[...sky,...wave]),"cloud_ready","relay",...(all?["sail"]:[]),"fork_bridge",...(air?["kites","kite_guard"]:["bridge"]),"lion","bells","impact","surge","lion_rush",...(counter?["guard","parry"]:[]),"flood","tailwind",pearl?"tide":"overflight","handover","harbour","lights","delivered",all&&verse?"album":"clues"]
  $("stops").replaceChildren()
  route.forEach((id,i)=>{
    const b=document.createElement("button")

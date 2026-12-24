@@ -144,10 +144,10 @@ class RunnerTests(unittest.TestCase):
 
     def test_ridge_and_guardian_routes(self):
         routes = {
-            "river": (["Open satchel", "Preview album", "Skip verse path", "Lower cave bypass",
+            "river": (["Slide fly", "Open satchel", "Preview album", "Skip verse path", "Lower cave bypass",
                        "Jump above tide pearl", "Cross stone bridge", "First bell terrace", "Twin bell shield", "Evade lion rush"],
                       ["bells","bridge"]),
-            "river_wave": (["Complete missing line", "Ride paper cranes", "Land by bell", "Freeze ink tide",
+            "river_wave": (["Tap fly", "Complete missing line", "Ride paper cranes", "Land by bell", "Freeze ink tide",
                             "Reed scroll", "Cave scroll", "Upper cave lantern", "Poem complete",
                             "Three echoes", "Crystal chain", "Stop lion rush", "Three kites without landing"] +
                            [f"Return from poem {i}" for i in range(3)],
@@ -170,7 +170,8 @@ class RunnerTests(unittest.TestCase):
                 log.write_text("\n".join(swapped))
                 with self.assertRaisesRegex(RuntimeError, "追舟阶段"):
                     run.validate(log.parent, "sample", suite, False)
-                for token in markers + images + ["Broken shore", "Drum repels tide", "Last sprint",
+                for token in markers + images + ["Fly ready", "Cloud and fly ready", "Landing feedback", "Heavy hit feedback",
+                                                 "air_ready", "landing", "impact", "cloud_ready", "Broken shore", "Drum repels tide", "Last sprint",
                                                  "Board boat", "Arrival untimed", "tailwind", "handover", "harbour"]:
                     with self.subTest(suite=suite, missing=token):
                         log.write_text("\n".join(line for line in lines if line != "PASS " + token
