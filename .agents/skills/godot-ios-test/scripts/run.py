@@ -36,8 +36,9 @@ REQUIRED = {"trial": ["Entry", "Privacy access", "Embedded licenses", "Guide clo
                          "Tap before landing", "Buffered jump", "Single buffered jump", "On post", "Off post", "Ledge jump"]}
 
 
-RIVER_SHOTS = ["fork_bridge","dispatch","lights","album","river_title","bank","flight","fork","drum","cloud","cave","elite","relay","lion","lion_rush","surge","flood","tide","delivered"]
-RIVER_MARKERS = ["Kite lamp","Kite reward matches route","Opening dispatch","Landing lights","Album matches route","Return to results","River entry","Clear long gap","Fork reached","Cloud gate","Cloud step","Cave gate","Defeat elite","Wave fist","Double jump gate","Wind relay","Guardian stage","Defeat lion","Second style","Clear ground wave","Flood stage","Delivered letter"]
+RIVER_SHOTS = ["tailwind","handover","harbour","fork_bridge","dispatch","lights","album","river_title","bank","flight","fork","drum","cloud","cave","elite","relay","lion","lion_rush","surge","flood","tide","delivered"]
+CHASE_SEQUENCE = ["Broken shore","Drum repels tide","Last sprint","Board boat","Arrival untimed"]
+RIVER_MARKERS = CHASE_SEQUENCE + ["Kite lamp","Kite reward matches route","Opening dispatch","Landing lights","Album matches route","Return to results","River entry","Clear long gap","Fork reached","Cloud gate","Cloud step","Cave gate","Defeat elite","Wave fist","Double jump gate","Wind relay","Guardian stage","Defeat lion","Second style","Clear ground wave","Flood stage","Delivered letter"]
 
 
 def arguments():
@@ -126,6 +127,8 @@ def validate(folder, run, suite, rendered):
         for marker in RIVER_MARKERS:
             if "PASS " + marker not in log:
                 raise RuntimeError("未验证 " + marker)
+        if [line[5:] for line in log if line.startswith("PASS ") and line[5:] in CHASE_SEQUENCE] != CHASE_SEQUENCE:
+            raise RuntimeError("追舟阶段顺序不符或重复")
     pictures.append("court")
     if log.count("PASS Court ready") != scenes + 1:
         raise RuntimeError("缺少场景复位记录")

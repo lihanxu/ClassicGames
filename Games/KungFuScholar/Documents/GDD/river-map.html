@@ -37,7 +37,7 @@ footer{margin-top:14px}
 </style>
 <main>
 <header><div><small>功夫学家　/　1.4.0　/　关卡手册</small><h1>一苇渡江</h1></div><div class="seal">行山谱</div></header>
-<div class="toolbar"><button id="sky">先走云栈</button><button id="wave">先走灯窟</button><button id="poems">包含三处诗境</button><button id="verse">折返踏诗台</button><button id="air">飞拳逐鸢</button><button id="counter">迎拳截停</button></div>
+<div class="toolbar"><button id="sky">先走云栈</button><button id="wave">先走灯窟</button><button id="poems">包含三处诗境</button><button id="verse">折返踏诗台</button><button id="air">飞拳逐鸢</button><button id="counter">迎拳截停</button><button id="pearl">碰珠定潮</button></div>
 <div id="path"></div>
 <nav id="stops" aria-label="沿途关卡"></nav>
 <section>
@@ -45,7 +45,7 @@ footer{margin-top:14px}
 <div class="row"><button id="prev">← 上一处</button><small id="index"></small><button id="next">下一处 →</button></div></div>
 <aside aria-live="polite"><strong id="region"></strong><h2 id="title"></h2><p id="goal"></p><div id="tip"></div></aside>
 </section>
-<footer><small>配图来自 iPhone 17 模拟器，断峡分路与纸鸢护身为构建 145，双铃台、迎拳和截停为构建 144，急信、回信、战绩和诗卷为构建 143，诗台和纸鹤为 142，地波和定潮为 141，其余为早期路线。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
+<footer><small>配图来自 iPhone 17 模拟器，追舟至交信为构建 146，断峡分路与纸鸢护身为构建 145，双铃台、迎拳和截停为构建 144，急信、回信、战绩和诗卷为构建 143，诗台和纸鹤为 142，地波为 141，其余为早期路线。点图放大，方向键切换。这是离线攻略，选择不会影响游戏存档。　<a href="river.md">关卡设计</a>　<a href="verification.md">验证记录</a></small></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id)
@@ -77,11 +77,15 @@ const guide={
  parry:["截停","破势以后追击","出现「破」时冲撞已经停止。向前靠近再出拳，或从原地发出气刃。","若正好打到半血，留心地波金圈，先跳再追。"],
  surge:["地波","先看金圈，再看波峰","金圈缩到狮子脚下时会震出两道地波。近身时提早跳，离得远就等波峰靠近，或登上石台。","避开后先看红线方向，准备迎接两次冲撞。"],
  lion_rush:["二式","防它回头","体力减半后，镇水狮会连续扑击。看到红线再跳，落地先找对手的位置。","在空中用飞拳可穿过冲撞，回头再追击。"],
- flood:["追舟","把三种动作连起来","踏上裂纹台就跳，踩红鼓借力，最后从高台飞往远岸。错过船会从追逐起点再试。","追逐从离开出生台附近开始。失败无需重打镇水狮。"],
- tide:["定潮","高飞还是借风","踩鼓登上高台后，按住跳跃再补一次跳接飞拳，直接飞过风珠。也可以只跳一次，等落到风珠上再出拳。","头顶短线变红表示墨潮靠近。碰珠可让墨潮停下 0.88 秒，短线变青，单次追逐只触发一次。"],
+ flood:["碎岸","出发前先看落脚点","离开起点后墨潮开始追赶。连续跳过两座裂纹台，别在裂缝上停留。","头顶短线变红表示潮头靠近。失手从追舟起点再试，保留镇水狮战果。"],
+ tailwind:["借风","踏鼓拉开距离","从岸边向右跳到红鼓。第一次踏鼓能把墨潮推回去。保持向右移动，借风落到高台。","同一次追逐里再次踩鼓仍可弹跳，退潮只生效一次。"],
+ handover:["交信","赶上最后一船","跳到甲板，继续跑到船家面前。界面收起时成绩已经保存。","轻点画面或按空格、回车可以跳到渡灯回信。"],
+ harbour:["江陵","目送天灯升起","船家接住急信后，沿岸灯火由近到远依次亮起。","交信演出和阅读回信都不计入成绩。"],
+ tide:["冲舟","下落碰珠再飞拳","从高台向右跳一次，等小砚落到青色风珠上再出拳。短线变青时，墨潮停下 0.88 秒。","每次追逐只能定潮一次。关掉「碰珠定潮」可看高跳路线。"],
+ overflight:["冲舟","从风珠上方飞过","从高台向右跳，最高点附近再跳一次。保持向右，在空中出拳飞向下一块裂纹台。","高跳不会让墨潮停下，落脚后继续跳向甲板。打开「碰珠定潮」可看另一种走法。"],
  delivered:["轻舟","把信交到对岸","送信、集齐三笺、无伤无重试分别可获一枚金印。首页保留最佳成绩。","再玩一次，试试用另一种取铃顺序抵达山顶。"]
 }
-let water=false,all=true,verse=true,counter=true,air=true,current="dispatch",route=[]
+let water=false,all=true,verse=true,counter=true,air=true,pearl=true,current="dispatch",route=[]
 function show(id){
  current=id
  const i=route.indexOf(id), [label,title,goal,tip]=guide[id]
@@ -96,7 +100,7 @@ function show(id){
 }
 function build(){
  const sky=verse?["drum","verse","cranes"]:["drum","cloud"],wave=all?["cave","echo","elite"]:["cave","elite"]
- route=["dispatch","bank",...(all?["cloud_scroll"]:[]),"flight","fork",...(water?[...wave,...sky]:[...sky,...wave]),"relay",...(all?["sail"]:[]),"fork_bridge",...(air?["kites","kite_guard"]:["bridge"]),"lion","bells","surge","lion_rush",...(counter?["guard","parry"]:[]),"flood","tide","lights","delivered",all&&verse?"album":"clues"]
+ route=["dispatch","bank",...(all?["cloud_scroll"]:[]),"flight","fork",...(water?[...wave,...sky]:[...sky,...wave]),"relay",...(all?["sail"]:[]),"fork_bridge",...(air?["kites","kite_guard"]:["bridge"]),"lion","bells","surge","lion_rush",...(counter?["guard","parry"]:[]),"flood","tailwind",pearl?"tide":"overflight","handover","harbour","lights","delivered",all&&verse?"album":"clues"]
  $("stops").replaceChildren()
  route.forEach((id,i)=>{
    const b=document.createElement("button")
@@ -106,6 +110,7 @@ function build(){
  })
  $("sky").setAttribute("aria-pressed",String(!water))
  $("wave").setAttribute("aria-pressed",String(water))
+ $("pearl").setAttribute("aria-pressed",String(pearl))
  $("air").setAttribute("aria-pressed",String(air))
  $("counter").setAttribute("aria-pressed",String(counter))
  $("verse").setAttribute("aria-pressed",String(verse))
@@ -118,6 +123,7 @@ $("prev").onclick=()=>move(-1)
 $("next").onclick=()=>move(1)
 $("sky").onclick=()=>{water=false;build()}
 $("wave").onclick=()=>{water=true;build()}
+$("pearl").onclick=()=>{pearl=!pearl;if(["tide","overflight"].includes(current))current=pearl?"tide":"overflight";build()}
 $("air").onclick=()=>{air=!air;build()}
 $("counter").onclick=()=>{counter=!counter;build()}
 $("verse").onclick=()=>{verse=!verse;build()}

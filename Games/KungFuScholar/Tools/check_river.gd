@@ -270,6 +270,30 @@ func run():
     var wall_start: float = game.wall
     await step(40)
     verify(game.wall==wall_start,"Wait safely before chase")
+    game.wall = 2040
+    hero.position = Vector2(2480,503)
+    hero.velocity = Vector2.DOWN*100
+    await step(4)
+    verify(game.drum_wind and game.wall<1880 and hero.velocity.y<0,"Red drum pushes tide away")
+    game.wall = 1830
+    hero.position = Vector2(2480,503)
+    hero.velocity = Vector2.DOWN*100
+    await step(4)
+    verify(game.wall>=1830,"Drum cannot farm distance")
+    game.enter(Route.FLOOD)
+    await step(8)
+    verify(not game.drum_wind and game.chase_stage==0,"Restart clears drum and phase")
+    for phase in [1,2,3]:
+        hero.position.x = [0,500,1810,3200][phase]
+        game.wall = hero.position.x-420
+        game.wave_grace = 0
+        var old_wall: float = game.wall
+        game._chase(0.1)
+        verify(game.chase_stage==phase and is_equal_approx(game.wall-old_wall,game.TIDE_SPEED[phase]*0.1),"Chase pace")
+    hero.position.x = 1700
+    game.wall = 1100
+    game._chase(0.1)
+    verify(game.chase_stage==3,"No stage regression")
     hero.position = Vector2(3500,337)
     game._gather()
     verify(game.tide_braked and game.wave_grace>0.8,"Wind pearl buys time")
@@ -282,7 +306,7 @@ func run():
     verify(game.wave_grace==0,"No repeat tide freeze")
     game.enter(Route.FLOOD)
     await step(10)
-    verify(not game.tide_braked and not game.tide_close,"Chase retry clears warning")
+    verify(game.chase_stage==0 and not game.drum_wind and not game.tide_braked and not game.tide_close,"Chase retry clears warning")
     game.wall = hero.position.x-230
     await step(2)
     verify(game.tide_close,"Warn before contact")
@@ -295,9 +319,23 @@ func run():
     game.wall = hero.position.x
     await step(6)
     verify(game.zone==Route.FLOOD and game.falls==3 and not game.wave_started,"Flood local retry")
+    game.fight.send(hero.position,1,false)
     game._win()
+    verify(game.fight.shots.is_empty(),"No frozen attacks at arrival")
     verify(game.finished and game.profile.data.river.best>0 and not game.profile.data.river.has("zone"),"Final save")
-    verify(game.letter.visible and game.letter.page=="end","Delivery before results")
+    var result_time: float = game.elapsed
+    var release := InputEventScreenTouch.new()
+    release.pressed = true
+    game._input(release)
+    verify(not game.letter.visible,"Ignore boarding tap")
+    await step(25)
+    release.pressed = false
+    game._input(release)
+    verify(not game.letter.visible and game.arrival>0.25 and game.elapsed==result_time,"Arrival stops timer")
+    var tap := InputEventScreenTouch.new()
+    tap.pressed = true
+    game._input(tap)
+    verify(game.letter.visible and game.letter.page=="end","Skip arrival to letter")
     var final_save := Profile.new()
     final_save.read(game.profile.file)
     verify(final_save.data.river.album==1 and not final_save.data.river.has("zone"),"Album survives delivery")

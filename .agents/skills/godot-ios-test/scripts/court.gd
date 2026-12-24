@@ -1086,11 +1086,14 @@ func river_run():
     if errors:
         return
     await river_run_to(610)
+    check(scene.chase_stage==1,"Broken shore")
     await leap(971,-1,-1,-1,"flood")
     await leap(1390,23)
     await leap(1850,27)
     await river_run_to(2120)
     await leap(2960)
+    check(scene.chase_stage==2 and scene.drum_wind,"Drum repels tide")
+    await shot("tailwind")
     await river_run_to(3130)
     if SUITE=="river_wave":
         await leap(3785,-1,57,-1,"tide")
@@ -1098,8 +1101,17 @@ func river_run():
     else:
         await leap(3785,27,51,-1,"tide")
         check(not scene.tide_braked,"Jump above tide pearl")
+    check(scene.chase_stage==3,"Last sprint")
     await leap(4250,25)
     await river_run_to(4500)
+    var saved_time: float = scene.elapsed
+    check(scene.finished and not scene.letter.visible,"Board boat")
+    await tick(32)
+    await shot("handover")
+    await tick(87)
+    await shot("harbour")
+    await tick(45)
+    check(scene.elapsed==saved_time,"Arrival untimed")
     check(scene.finished and scene.letter.visible and scene.letter.page=="end","Landing lights")
     await tick(100)
     await shot("lights")
